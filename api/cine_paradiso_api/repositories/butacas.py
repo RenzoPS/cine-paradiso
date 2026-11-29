@@ -1,10 +1,7 @@
 from sqlalchemy import text
-
 from . import ejecutar_consulta, fila_a_dict
 
-
 def listar_butacas_de_funcion(id_funcion: int, id_sala: int) -> list[dict]:
-    # Una butaca está ocupada en la función si existe su entrada.
     return ejecutar_consulta(
         '''
         SELECT b.id_butaca,
@@ -23,7 +20,7 @@ def listar_butacas_de_funcion(id_funcion: int, id_sala: int) -> list[dict]:
         {'id_funcion': id_funcion, 'id_sala': id_sala},
     )
 
-def listar_butacas_de_sala(id_sala: int, incluir_inactivas: bool = true, conexion=None) -> list[dict]:
+def listar_butacas_de_sala(id_sala: int, incluir_inactivas: bool = True, conexion=None) -> list[dict]:
     filtro_activo = '' if incluir_inactivas else 'AND b.activo = TRUE'
     sql = f'''
         SELECT b.id_butaca,
