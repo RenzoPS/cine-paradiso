@@ -1,0 +1,167 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Locales y salas - Cine Paradiso{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <header class="admin-page-header">
+        <p class="admin-eyebrow">Administración</p>
+        <h1>Locales y salas</h1>
+        <p>Creá locales, administrá sus salas y modificá sus estados.</p>
+    </header>
+
+    <div class="admin-section">
+        <article class="admin-card">
+            <h2>Crear nuevo local</h2>
+            <p>Para registrar un local, también tenés que crear su primera sala.</p>
+
+            <form method="POST" action="{{ url_for('admin.crear_local_admin') }}">
+                <div class="form-group">
+                    <label for="nombre-local">Nombre del local</label>
+                    <input
+                        type="text"
+                        id="nombre-local"
+                        name="nombre"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="direccion-local">Dirección</label>
+                    <input
+                        type="text"
+                        id="direccion-local"
+                        name="direccion"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="nombre-sala-inicial">Nombre de la primera sala</label>
+                    <input
+                        type="text"
+                        id="nombre-sala-inicial"
+                        name="salas"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Crear local
+                </button>
+            </form>
+        </article>
+    </div>
+
+    <div class="admin-section">
+        <h2>Locales registrados</h2>
+
+        {% for local in locales %}
+            <article class="admin-card">
+                <h2>{{ local.local }}</h2>
+                <p>{{ local.direccion }}</p>
+
+                <p>
+                    Estado:
+                    {% if local.activo %}
+                        <span>Activo</span>
+                    {% else %}
+                        <span>Desactivado</span>
+                    {% endif %}
+                </p>
+
+                <h3>Salas</h3>
+
+                {% set salas_local = salas | selectattr('id_local', 'equalto', local.id_local) | list %}
+
+                {% if salas_local %}
+                    {% for sala in salas_local %}
+                        <div class="admin-list-item">
+                            <span>
+                                {{ sala.sala }} -
+                                {% if sala.activo %}
+                                    Activa
+                                {% else %}
+                                    Desactivada
+                                {% endif %}
+                            </span>
+
+                            {% if local.activo %}
+                                {% if sala.activo %}
+                                    <form
+                                        method="POST"
+                                        action="{{ url_for('admin.desactivar_sala_admin', id_sala=sala.id_sala) }}"
+                                    >
+                                        <button type="submit" class="btn btn-primary">
+                                            Desactivar sala
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <form
+                                        method="POST"
+                                        action="{{ url_for('admin.activar_sala_admin', id_sala=sala.id_sala) }}"
+                                    >
+                                        <button type="submit" class="btn btn-primary">
+                                            Activar sala
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p>Este local no tiene salas registradas.</p>
+                {% endif %}
+
+                {% if local.activo %}
+                    <h3>Agregar una sala</h3>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('admin.crear_sala_admin', id_local=local.id_local) }}"
+                    >
+                        <div class="form-group">
+                            <label for="nombre-sala-{{ local.id_local }}">Nombre de la sala</label>
+                            <input
+                                type="text"
+                                id="nombre-sala-{{ local.id_local }}"
+                                name="nombre"
+                                required
+                            >
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            Agregar sala
+                        </button>
+                    </form>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('admin.desactivar_local_admin', id_local=local.id_local) }}"
+                    >
+                        <button type="submit" class="btn btn-primary">
+                            Desactivar local
+                        </button>
+                    </form>
+                {% else %}
+                    <form
+                        method="POST"
+                        action="{{ url_for('admin.activar_local_admin', id_local=local.id_local) }}"
+                    >
+                        <button type="submit" class="btn btn-primary">
+                            Activar local
+                        </button>
+                    </form>
+                {% endif %}
+            </article>
+        {% else %}
+            <p>No hay locales registrados.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

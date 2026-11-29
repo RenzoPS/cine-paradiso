@@ -4,6 +4,7 @@ from ..constants import BASE_URL, ESTADO_PAGADA, MINUTOS_APERTURA_SALA, MINUTOS_
 from ..paginacion import paginar
 from ..repositories import transaccion
 from ..repositories import funciones as db_funciones
+from ..repositories import salas as db_salas
 from ..utils import ErrorAPI, formatear_fecha_hora
 from ..validators.funciones import (
     validar_cuerpo_funcion,
@@ -44,12 +45,9 @@ def buscar_funcion(id_funcion) -> dict:
     return _formatear_funcion(funcion)
 
 
-def listar_salas() -> dict:
-    return {'salas': db_funciones.listar_salas()}
-
 
 def _validar_sala(conexion, id_sala: int) -> None:
-    if db_funciones.bloquear_sala(conexion, id_sala) is None:
+    if db_salas.bloquear_sala(conexion, id_sala) is None:
         raise ErrorAPI(
             code='sala.not.found',
             message='Sala no encontrada',

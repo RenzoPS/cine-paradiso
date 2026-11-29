@@ -95,23 +95,6 @@ def obtener_funcion_por_id(id_funcion: int) -> dict | None:
     return funciones[0] if funciones else None
 
 
-def listar_salas() -> list[dict]:
-    return ejecutar_consulta(
-        '''
-        SELECT s.id_sala, s.nombre AS sala, l.id_local, l.nombre AS local, l.direccion
-        FROM salas s
-        JOIN locales l ON l.id_local = s.fk_id_local
-        ORDER BY l.id_local, s.id_sala
-        '''
-    )
-
-
-def bloquear_sala(conexion, id_sala: int) -> int | None:
-    return conexion.execute(
-        text('SELECT id_sala FROM salas WHERE id_sala = :id_sala FOR UPDATE'),
-        {'id_sala': id_sala},
-    ).scalar_one_or_none()
-
 
 def obtener_pelicula_para_funcion(conexion, id_pelicula: int) -> dict | None:
     fila = conexion.execute(

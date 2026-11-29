@@ -411,3 +411,43 @@ a.admin-card:focus-visible {
 .admin-qr-sin-imagen {
     color: var(--color-text-muted);
 }
+
+
+.admin-section {
+    display: grid;
+    gap: 1rem;
+    margin-top: 2rem;
+}
+
+.admin-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.admin-list-item form {
+    margin: 0;
+}
+
+.form-group {
+    display: grid;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    font-weight: 600;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-input);
+    color: var(--color-text-main);
+}
