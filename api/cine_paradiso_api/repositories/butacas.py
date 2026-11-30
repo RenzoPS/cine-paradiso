@@ -15,6 +15,7 @@ def listar_butacas_de_funcion(id_funcion: int, id_sala: int) -> list[dict]:
                ) AS ocupada
         FROM butacas b
         WHERE b.fk_id_sala = :id_sala
+          AND b.activo = TRUE 
         ORDER BY b.fila, b.numero
         ''',
         {'id_funcion': id_funcion, 'id_sala': id_sala},
@@ -166,7 +167,7 @@ def compras_cancelables_por_butacas(conexion, ids_butacas: list[int]) -> list[di
             WHERE e.fk_id_butaca IN ({placeholders})
               AND c.estado IN ('pendiente', 'pagada')
               AND f.cancelada = FALSE
-              AND f.fecha_hora > NOW()
+              AND f.fecha_hora > UTC_TIMESTAMP() - INTERVAL 3 HOUR
             FOR UPDATE
             '''
         ),
@@ -182,7 +183,7 @@ def funciones_futuras_de_sala(id_sala: int) -> list[int]:
         FROM funciones
         WHERE fk_id_sala = :id_sala
           AND cancelada = FALSE
-          AND fecha_hora > NOW()
+          AND fecha_hora > UTC_TIMESTAMP() - INTERVAL 3 HOUR
         ''',
         {'id_sala': id_sala},
     )
