@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+
+{% block title %}Butacas - Backoffice{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/butacas_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <nav class="admin-breadcrumb" aria-label="Navegación del backoffice">
+        <a href="{{ url_for('admin.index') }}">Backoffice</a>
+        <span aria-hidden="true">/</span>
+        <span>Butacas</span>
+    </nav>
+
+    <header class="admin-page-header">
+        <p class="admin-eyebrow">Infraestructura</p>
+        <h1>Administración de Butacas</h1>
+        <p>Seleccioná una sala para configurar su grilla, agregar asientos o darlos de baja.</p>
+    </header>
+
+    <section class="admin-panel">
+        <form method="get" action="{{ url_for('butacas_admin.index') }}" class="butacas-toolbar">
+            <div>
+                <label for="selector-sala"><strong>Sala / Local</strong></label><br>
+                <select id="selector-sala" name="id_sala" onchange="this.form.submit()">
+                    {% for sala in salas %}
+                    <option value="{{ sala.id_sala }}" {% if sala_actual and sala.id_sala == sala_actual.id_sala %}selected{% endif %}>
+                        {{ sala.local }} — {{ sala.sala }} ({{ sala.direccion }})
+                    </option>
+                    {% else %}
+                    <option value="">No hay salas disponibles</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if datos_sala %}
+            <span class="admin-status">
+                Activas: <strong>{{ datos_sala.total_activas }}</strong> · Inactivas: <strong>{{ datos_sala.total_inactivas }}</strong>
+            </span>
+            {% endif %}
+        </form>
+    </section>
+
+    {% if sala_actual %}
+    <section class="admin-panel">
+        <div class="admin-panel-header">
+            <div>
+                <h2>Configurar grilla o agregar butaca</h2>
+                <p>Generá una matriz automática de filas × columnas o añadí un asiento puntual.</p>
+            </div>
+        </div>
+
+        <div class="butacas-toolbar">
+            <form method="post"
+                  action="{{ url_for('butacas_admin.guardar_grilla', id_sala=sala_actual.id_sala) }}"
+                  onsubmit="return confirm('Esto actualizará la grilla de la sala y puede cancelar compras en asientos que queden fuera de rango. ¿Continuar?');"
+                  class="butacas-toolbar">
+                <div>
+                    <label for="input-filas">Filas (ej: 8)</label><br>
+                    <input id="input-filas" type="number" name="filas" min="1" max="50" required style="width: 5.5rem;">
+                </div>
+                <div>
+                    <label for="input-columnas">Columnas (ej: 12)</label><br>
+                    <input id="input-columnas" type="number" name="columnas" min="1" max="50" required style="width: 6.5rem;">
+                </div>
+                <button type="submit" class="btn btn-primary">Generar grilla</button>
+            </form>
+
+            <form method="post"
+                  action="{{ url_for('butacas_admin.crear', id_sala=sala_actual.id_sala) }}"
+                  class="butacas-toolbar">
+                <div>
+                    <label for="input-fila-indiv">Fila (ej: A)</label><br>
+                    <input id="input-fila-indiv" type="text" name="fila" maxlength="2" required style="width: 5rem; text-transform: uppercase;">
+                </div>
+                <div>
+                    <label for="input-num-indiv">Número</label><br>
+                    <input id="input-num-indiv" type="number" name="numero" min="1" max="999" required style="width: 5.5rem;">
+                </div>
+                <button type="submit" class="btn btn-outline">Agregar / Reactivar</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="admin-panel">
+        <div class="admin-panel-header">
+            <div>
+                <h2>Mapa de butacas — {{ sala_actual.sala }}</h2>
+                <p>Pantalla al frente ↑</p>
+            </div>
+        </div>
+
+        {% if filas_agrupadas %}
+        <div class="butacas-grid-wrapper">
+            {% for grupo in filas_agrupadas %}
+            <div class="butaca-fila">
+                <span class="butaca-fila-label">{{ grupo.fila }}</span>
+                {% for b in grupo.butacas %}
+                <div class="butaca-chip {% if not b.activo %}inactiva{% endif %}">
+                    <strong>{{ b.fila }}-{{ b.numero }}</strong>
+                    <small>{{ 'Activa' if b.activo else 'Baja' }}</small>
+                    <div class="butaca-chip-actions">
+                        <button type="button"
+                                class="btn btn-outline"
+                                data-id-butaca="{{ b.id_butaca }}"
+                                data-fila="{{ b.fila }}"
+                                data-numero="{{ b.numero }}"
+                                data-activo="{{ 'true' if b.activo else 'false' }}"
+                                onclick="abrirModalEdicion(this.dataset.idButaca, this.dataset.fila, this.dataset.numero, this.dataset.activo === 'true')">
+                            Editar
+                        </button>
+                        {% if b.activo %}
+                        <form method="post"
+                              action="{{ url_for('butacas_admin.baja', id_butaca=b.id_butaca) }}"
+                              onsubmit="return confirm('¿Confirmás dar de baja esta butaca?');">
+                            <input type="hidden" name="id_sala" value="{{ sala_actual.id_sala }}">
+                            <button type="submit" class="btn btn-outline btn-danger">Baja</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="admin-empty-cell">Esta sala todavía no tiene butacas cargadas. Usá el formulario de arriba para generar la grilla.</p>
+        {% endif %}
+    </section>
+
+    <div id="modal-edicion-butaca" class="modal-edicion" role="dialog" aria-modal="true">
+        <div class="modal-edicion-card">
+            <h3>Editar butaca</h3>
+            <form id="form-edicion-butaca" method="post">
+                <input type="hidden" name="id_sala" value="{{ sala_actual.id_sala }}">
+                <p>
+                    <label for="edit-fila">Fila</label><br>
+                    <input id="edit-fila" type="text" name="fila" maxlength="2" required style="text-transform: uppercase;">
+                </p>
+                <p>
+                    <label for="edit-numero">Número</label><br>
+                    <input id="edit-numero" type="number" name="numero" min="1" max="999" required>
+                </p>
+                <p>
+                    <label>
+                        <input id="edit-activo" type="checkbox" name="activo" value="1">
+                        Butaca activa
+                    </label>
+                </p>
+                <div class="admin-row-actions">
+                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                    <button type="button" class="btn btn-outline" onclick="cerrarModalEdicion()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<script>
+function abrirModalEdicion(idButaca, fila, numero, activo) {
+    const form = document.getElementById('form-edicion-butaca');
+    form.action = '/admin/butacas/' + idButaca + '/editar';
+    document.getElementById('edit-fila').value = fila;
+    document.getElementById('edit-numero').value = numero;
+    document.getElementById('edit-activo').checked = activo;
+    document.getElementById('modal-edicion-butaca').classList.add('abierto');
+}
+
+function cerrarModalEdicion() {
+    document.getElementById('modal-edicion-butaca').classList.remove('abierto');
+}
+
+</section>
+
+<script>
+function abrirModalEdicion(idButaca, fila, numero, activo) {
+    const form = document.getElementById('form-edicion-butaca');
+    form.action = '/admin/butacas/' + idButaca + '/editar';
+    document.getElementById('edit-fila').value = fila;
+    document.getElementById('edit-numero').value = numero;
+    document.getElementById('edit-activo').checked = activo;
+    document.getElementById('modal-edicion-butaca').classList.add('abierto');
+}
+
+function cerrarModalEdicion() {
+    document.getElementById('modal-edicion-butaca').classList.remove('abierto');
+}
+
+async function confirmarBajaButaca(event, form, idButaca, etiqueta) {
+    event.preventDefault();
+    try {
+        const res = await fetch('/admin/butacas/' + idButaca + '/baja/preview');
+        const data = await res.json();
+        if (!res.ok) {
+            alert('No se pudo verificar la baja.');
+            return;
+        }
+        const n = data.compras_a_cancelar || 0;
+        const msg = n > 0
+            ? '¿Dar de baja ' + etiqueta + '? Se cancelarán ' + n + ' compra(s) y se avisará por mail.'
+            : '¿Dar de baja ' + etiqueta + '? No tiene compras asociadas.';
+        if (confirm(msg)) form.submit();
+    } catch (e) {
+        if (confirm('¿Dar de baja ' + etiqueta + '?')) form.submit();
+    }
+}
+</script>
+{% endblock %}
