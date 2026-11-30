@@ -172,40 +172,5 @@ function abrirModalEdicion(idButaca, fila, numero, activo) {
 function cerrarModalEdicion() {
     document.getElementById('modal-edicion-butaca').classList.remove('abierto');
 }
-
-</section>
-
-<script>
-function abrirModalEdicion(idButaca, fila, numero, activo) {
-    const form = document.getElementById('form-edicion-butaca');
-    form.action = '/admin/butacas/' + idButaca + '/editar';
-    document.getElementById('edit-fila').value = fila;
-    document.getElementById('edit-numero').value = numero;
-    document.getElementById('edit-activo').checked = activo;
-    document.getElementById('modal-edicion-butaca').classList.add('abierto');
-}
-
-function cerrarModalEdicion() {
-    document.getElementById('modal-edicion-butaca').classList.remove('abierto');
-}
-
-async function confirmarBajaButaca(event, form, idButaca, etiqueta) {
-    event.preventDefault();
-    try {
-        const res = await fetch('/admin/butacas/' + idButaca + '/baja/preview');
-        const data = await res.json();
-        if (!res.ok) {
-            alert('No se pudo verificar la baja.');
-            return;
-        }
-        const n = data.compras_a_cancelar || 0;
-        const msg = n > 0
-            ? '¿Dar de baja ' + etiqueta + '? Se cancelarán ' + n + ' compra(s) y se avisará por mail.'
-            : '¿Dar de baja ' + etiqueta + '? No tiene compras asociadas.';
-        if (confirm(msg)) form.submit();
-    } catch (e) {
-        if (confirm('¿Dar de baja ' + etiqueta + '?')) form.submit();
-    }
-}
 </script>
 {% endblock %}
