@@ -325,7 +325,7 @@ def dar_de_baja_butaca(id_butaca: int) -> dict:
 
     with transaccion() as conexion:
         butaca_bloq = db_butacas.bloquear_butaca(conexion, id_butaca)
-        if not butaca_bloq['activo']:
+        if butaca_bloq is None or not butaca_bloq['activo']:
             raise ErrorAPI(
                 code='butaca.ya.inactiva',
                 message='Butaca ya dada de baja',

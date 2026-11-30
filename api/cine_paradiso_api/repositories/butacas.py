@@ -57,7 +57,7 @@ def obtener_butaca_por_id(id_butaca: int) -> dict | None:
         ''',
         {'id_butaca': id_butaca},
     )
-    return filas if filas else None
+    return filas[0] if filas else None
 
 
 def obtener_butaca_por_ubicacion(conexion, id_sala: int, fila: str, numero: int) -> dict | None:
@@ -75,7 +75,7 @@ def obtener_butaca_por_ubicacion(conexion, id_sala: int, fila: str, numero: int)
         {'id_sala': id_sala, 'fila': fila, 'numero': numero},
     )
     filas = [fila_a_dict(f) for f in resultado]
-    return filas if filas else None
+    return filas[0] if filas else None
 
 
 def bloquear_sala(conexion, id_sala: int) -> dict | None:
@@ -91,7 +91,7 @@ def bloquear_sala(conexion, id_sala: int) -> dict | None:
         {'id_sala': id_sala},
     )
     filas = [fila_a_dict(f) for f in resultado]
-    return filas if filas else None
+    return filas[0] if filas else None
 
 
 def bloquear_butaca(conexion, id_butaca: int) -> dict | None:
@@ -107,7 +107,7 @@ def bloquear_butaca(conexion, id_butaca: int) -> dict | None:
         {'id_butaca': id_butaca},
     )
     filas = [fila_a_dict(f) for f in resultado]
-    return filas if filas else None
+    return filas[0] if filas else None
 
 
 def insertar_butaca(conexion, id_sala: int, fila: str, numero: int) -> int:
