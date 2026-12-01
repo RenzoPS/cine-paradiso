@@ -88,22 +88,25 @@
     padding: 0.45rem 0.65rem;
 }
 
-
-
-
-.butacas-toolbar select,
-.butacas-toolbar input,
-.modal-edicion-card input[type="text"],
-.modal-edicion-card input[type="number"] {
-    background: #141418;
-    color: #f8fafc;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 6px;
-    padding: 0.45rem 0.65rem;
-}
-
 .butacas-toolbar select option {
     background: #1e1e24;
     color: #f8fafc;
 }
 
+.butaca-input-filas,
+.butaca-input-numero {
+    width: 5.5rem;
+}
+
+.butaca-input-columnas {
+    width: 6.5rem;
+}
+
+.butaca-input-fila {
+    width: 5rem;
+    text-transform: uppercase;
+}
+
+.butaca-input-mayusculas {
+    text-transform: uppercase;
+}

@@ -25,7 +25,7 @@
         <form method="get" action="{{ url_for('butacas_admin.index') }}" class="butacas-toolbar">
             <div>
                 <label for="selector-sala"><strong>Sala / Local</strong></label><br>
-                <select id="selector-sala" name="id_sala" onchange="this.form.submit()">
+                <select id="selector-sala" name="id_sala">
                     {% for sala in salas %}
                     <option value="{{ sala.id_sala }}" {% if sala_actual and sala.id_sala == sala_actual.id_sala %}selected{% endif %}>
                         {{ sala.local }} — {{ sala.sala }} ({{ sala.direccion }})
@@ -53,17 +53,16 @@
         </div>
 
         <div class="butacas-toolbar">
-            <form method="post"
+            <form id="form-grilla" method="post"
                   action="{{ url_for('butacas_admin.guardar_grilla', id_sala=sala_actual.id_sala) }}"
-                  onsubmit="return confirm('Esto actualizará la grilla de la sala y puede cancelar compras en asientos que queden fuera de rango. ¿Continuar?');"
                   class="butacas-toolbar">
                 <div>
                     <label for="input-filas">Filas (ej: 8)</label><br>
-                    <input id="input-filas" type="number" name="filas" min="1" max="50" required style="width: 5.5rem;">
+                    <input id="input-filas" type="number" name="filas" min="1" max="50" required class="butaca-input-filas">
                 </div>
                 <div>
                     <label for="input-columnas">Columnas (ej: 12)</label><br>
-                    <input id="input-columnas" type="number" name="columnas" min="1" max="50" required style="width: 6.5rem;">
+                    <input id="input-columnas" type="number" name="columnas" min="1" max="50" required class="butaca-input-columnas">
                 </div>
                 <button type="submit" class="btn btn-primary">Generar grilla</button>
             </form>
@@ -73,11 +72,11 @@
                   class="butacas-toolbar">
                 <div>
                     <label for="input-fila-indiv">Fila (ej: A)</label><br>
-                    <input id="input-fila-indiv" type="text" name="fila" maxlength="2" required style="width: 5rem; text-transform: uppercase;">
+                    <input id="input-fila-indiv" type="text" name="fila" maxlength="2" required class="butaca-input-fila">
                 </div>
                 <div>
                     <label for="input-num-indiv">Número</label><br>
-                    <input id="input-num-indiv" type="number" name="numero" min="1" max="999" required style="width: 5.5rem;">
+                    <input id="input-num-indiv" type="number" name="numero" min="1" max="999" required class="butaca-input-numero">
                 </div>
                 <button type="submit" class="btn btn-outline">Agregar / Reactivar</button>
             </form>
@@ -104,17 +103,17 @@
                     <div class="butaca-chip-actions">
                         <button type="button"
                                 class="btn btn-outline"
-                                data-id-butaca="{{ b.id_butaca }}"
+                                data-url="{{ url_for('butacas_admin.editar', id_butaca=b.id_butaca) }}"
                                 data-fila="{{ b.fila }}"
                                 data-numero="{{ b.numero }}"
                                 data-activo="{{ 'true' if b.activo else 'false' }}"
-                                onclick="abrirModalEdicion(this.dataset.idButaca, this.dataset.fila, this.dataset.numero, this.dataset.activo === 'true')">
+                                data-abrir-modal-butaca>
                             Editar
                         </button>
                         {% if b.activo %}
                         <form method="post"
                               action="{{ url_for('butacas_admin.baja', id_butaca=b.id_butaca) }}"
-                              onsubmit="return confirm('¿Confirmás dar de baja esta butaca?');">
+                              class="form-baja-butaca">
                             <input type="hidden" name="id_sala" value="{{ sala_actual.id_sala }}">
                             <button type="submit" class="btn btn-outline btn-danger">Baja</button>
                         </form>
@@ -137,7 +136,7 @@
                 <input type="hidden" name="id_sala" value="{{ sala_actual.id_sala }}">
                 <p>
                     <label for="edit-fila">Fila</label><br>
-                    <input id="edit-fila" type="text" name="fila" maxlength="2" required style="text-transform: uppercase;">
+                    <input id="edit-fila" type="text" name="fila" maxlength="2" required class="butaca-input-mayusculas">
                 </p>
                 <p>
                     <label for="edit-numero">Número</label><br>
@@ -151,26 +150,15 @@
                 </p>
                 <div class="admin-row-actions">
                     <button type="submit" class="btn btn-primary">Guardar cambios</button>
-                    <button type="button" class="btn btn-outline" onclick="cerrarModalEdicion()">Cancelar</button>
+                    <button type="button" class="btn btn-outline" data-cerrar-modal-butaca>Cancelar</button>
                 </div>
             </form>
         </div>
     </div>
     {% endif %}
 </section>
+{% endblock %}
 
-<script>
-function abrirModalEdicion(idButaca, fila, numero, activo) {
-    const form = document.getElementById('form-edicion-butaca');
-    form.action = '/admin/butacas/' + idButaca + '/editar';
-    document.getElementById('edit-fila').value = fila;
-    document.getElementById('edit-numero').value = numero;
-    document.getElementById('edit-activo').checked = activo;
-    document.getElementById('modal-edicion-butaca').classList.add('abierto');
-}
-
-function cerrarModalEdicion() {
-    document.getElementById('modal-edicion-butaca').classList.remove('abierto');
-}
-</script>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/butacas_admin.js') }}" defer></script>
 {% endblock %}
