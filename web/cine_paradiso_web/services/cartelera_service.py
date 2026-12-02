@@ -63,13 +63,7 @@ def obtener_locales_activos():
     except ApiError:
         return []
 
-    if isinstance(datos, list):
-        return datos
-
-    if isinstance(datos, dict):
-        return datos.get('locales', [])
-
-    return []
+    return datos['locales']
 
 
 def obtener_pelicula_por_id(id_pelicula):

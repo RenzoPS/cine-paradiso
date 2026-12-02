@@ -23,7 +23,7 @@ locales_bp = Blueprint('locales', __name__)
 
 @locales_bp.route('/locales', methods=['GET'])
 def obtener_locales():
-    return jsonify(listar_locales_activos())
+    return jsonify({'locales': listar_locales_activos()})
 
 
 @locales_bp.route('/locales/admin', methods=['GET'])

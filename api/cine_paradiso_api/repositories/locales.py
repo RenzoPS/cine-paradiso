@@ -74,6 +74,25 @@ def bloquear_local(conexion, id_local: int) -> dict | None:
 
 
 
+def obtener_funciones_futuras(conexion, id_local: int) -> list[int]:
+    resultado = conexion.execute(
+        text(
+            '''
+            SELECT f.id_funcion
+            FROM funciones f
+            JOIN salas s ON s.id_sala = f.fk_id_sala
+            WHERE s.fk_id_local = :id_local
+              AND f.fecha_hora > UTC_TIMESTAMP() - INTERVAL 3 HOUR
+              AND f.cancelada = FALSE
+            ORDER BY f.fecha_hora, f.id_funcion
+            '''
+        ),
+        {'id_local': id_local},
+    )
+
+    return [fila[0] for fila in resultado]
+
+
 def activar_local(conexion, id_local: int) -> None:
     conexion.execute(
         text(
