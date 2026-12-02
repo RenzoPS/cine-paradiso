@@ -69,23 +69,6 @@ def bloquear_sala(conexion, id_sala: int) -> dict | None:
     return dict(fila) if fila is not None else None
 
 
-def tiene_funciones_futuras(conexion, id_sala: int) -> bool:
-    resultado = conexion.execute(
-        text(
-            '''
-            SELECT 1
-            FROM funciones
-            WHERE fk_id_sala = :id_sala
-              AND fecha_hora > UTC_TIMESTAMP() - INTERVAL 3 HOUR
-              AND cancelada = FALSE
-            LIMIT 1
-            '''
-        ),
-        {'id_sala': id_sala},
-    ).first()
-
-    return resultado is not None
-
 
 def obtener_funciones_futuras(conexion, id_sala: int) -> list[int]:
     resultado = conexion.execute(
