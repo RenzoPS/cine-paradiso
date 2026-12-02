@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from cine_paradiso_web.constants import TOKEN_COOKIE_NOMBRE
 from cine_paradiso_web.seguridad import verificar_administrador
@@ -501,16 +501,23 @@ def cancelar_funcion(id_funcion):
     return redirect(url_for('admin.funciones'))
 
 
-@admin_bp.route('/funciones/<int:id_funcion>/cancelar/preview', methods=['GET'])
-def preview_cancelar_funcion(id_funcion):
+@admin_bp.route('/funciones/<int:id_funcion>/cancelar/confirmar', methods=['GET'])
+def confirmar_cancelacion_funcion(id_funcion):
     redireccion = verificar_administrador()
     if redireccion:
         return redireccion
+
     try:
         resultado = preview_cancelar_funcion_service(id_funcion)
-        return jsonify(resultado)
     except ApiError as error:
-        return jsonify({'errors': [{'message': error.mensaje}]}), error.status_code or 500
+        flash(error.mensaje, 'error')
+        return redirect(url_for('admin.funciones'))
+
+    return render_template(
+        'admin/confirmar_cancelacion_funcion.html',
+        id_funcion=id_funcion,
+        compras_a_cancelar=resultado['compras_a_cancelar'],
+    )
 
 
 @admin_bp.route('/locales-salas', methods=['GET'])

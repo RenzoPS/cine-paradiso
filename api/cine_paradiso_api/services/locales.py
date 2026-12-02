@@ -1,14 +1,11 @@
 
 from cine_paradiso_api.repositories import transaccion
-from cine_paradiso_api.repositories import funciones as db_funciones
 from cine_paradiso_api.repositories import locales as db_locales
 from cine_paradiso_api.repositories import salas as db_salas
-from cine_paradiso_api.services.compras import (
-    _enviar_mail_cancelacion_admin,
-    _vencer_reservas_de_funcion_en_transaccion,
-)
+from cine_paradiso_api.services.compras import notificar_cancelaciones
 from cine_paradiso_api.services.funciones import (
-    _cancelar_funcion_en_transaccion,
+    cancelar_funciones_en_cascada,
+    contar_compras_de_funciones,
 )
 from cine_paradiso_api.utils import ErrorAPI
 from cine_paradiso_api.validators.locales import (
@@ -17,6 +14,31 @@ from cine_paradiso_api.validators.locales import (
     validar_nombre_local,
 )
 from cine_paradiso_api.validators.salas import validar_nombre_sala
+
+
+def error_local_no_encontrado(id_local: int) -> ErrorAPI:
+    return ErrorAPI(
+        code='local.not.found',
+        message='Local no encontrado',
+        description=f'No existe un local con id {id_local}',
+        status=404,
+    )
+
+
+def _validar_local_activo(local: dict | None, id_local: int) -> None:
+    """
+    Para dar de baja un local: tiene que existir y estar activo.
+    """
+    if local is None:
+        raise error_local_no_encontrado(id_local)
+
+    if not local['activo']:
+        raise ErrorAPI(
+            code='local.already.inactive',
+            message='Local ya desactivado',
+            description='El local indicado ya se encuentra desactivado',
+            status=409,
+        )
 
 
 def listar_locales() -> list[dict]:
@@ -36,12 +58,7 @@ def editar_local(id_local, nombre, direccion) -> dict:
         local = db_locales.bloquear_local(conexion, id_validado)
 
         if local is None:
-            raise ErrorAPI(
-                code='local.not.found',
-                message='Local no encontrado',
-                description=f'No existe un local con id {id_validado}',
-                status=404,
-            )
+            raise error_local_no_encontrado(id_validado)
 
         db_locales.actualizar_local(
             conexion,
@@ -109,12 +126,7 @@ def activar_local(id_local) -> dict:
         local = db_locales.bloquear_local(conexion, id_validado)
 
         if local is None:
-            raise ErrorAPI(
-                code='local.not.found',
-                message='Local no encontrado',
-                description=f'No existe un local con id {id_validado}',
-                status=404,
-            )
+            raise error_local_no_encontrado(id_validado)
 
         if local['activo']:
             raise ErrorAPI(
@@ -138,34 +150,10 @@ def previsualizar_desactivacion_local(id_local) -> dict:
     with transaccion() as conexion:
         local = db_locales.obtener_local_por_id(conexion, id_validado)
 
-        if local is None:
-            raise ErrorAPI(
-                code='local.not.found',
-                message='Local no encontrado',
-                description=f'No existe un local con id {id_validado}',
-                status=404,
-            )
+        _validar_local_activo(local, id_validado)
 
-        if not local['activo']:
-            raise ErrorAPI(
-                code='local.already.inactive',
-                message='Local ya desactivado',
-                description='El local indicado ya se encuentra desactivado',
-                status=409,
-            )
-
-        funciones_futuras = db_locales.obtener_funciones_futuras(
-            conexion,
-            id_validado,
-        )
-
-        compras_a_cancelar = 0
-
-        for id_funcion in funciones_futuras:
-            compras_a_cancelar += db_funciones.contar_compras_cancelables(
-                conexion,
-                id_funcion,
-            )
+        funciones_futuras = db_locales.obtener_funciones_futuras(conexion, id_validado)
+        compras_a_cancelar = contar_compras_de_funciones(conexion, funciones_futuras)
 
     return {
         'id_local': id_validado,
@@ -176,59 +164,17 @@ def previsualizar_desactivacion_local(id_local) -> dict:
 
 def desactivar_local(id_local) -> dict:
     id_validado = validar_id_local(id_local)
-    para_mail = []
-    compras_canceladas = 0
 
     with transaccion() as conexion:
         local = db_locales.bloquear_local(conexion, id_validado)
 
-        if local is None:
-            raise ErrorAPI(
-                code='local.not.found',
-                message='Local no encontrado',
-                description=f'No existe un local con id {id_validado}',
-                status=404,
-            )
+        _validar_local_activo(local, id_validado)
 
-        if not local['activo']:
-            raise ErrorAPI(
-                code='local.already.inactive',
-                message='Local ya desactivado',
-                description='El local indicado ya se encuentra desactivado',
-                status=409,
-            )
-
-        funciones_futuras = db_locales.obtener_funciones_futuras(
-            conexion,
-            id_validado,
-        )
-
-        for id_funcion in funciones_futuras:
-            _vencer_reservas_de_funcion_en_transaccion(
-                conexion,
-                id_funcion,
-            )
-
-            resultado = _cancelar_funcion_en_transaccion(
-                conexion,
-                id_funcion,
-            )
-
-            para_mail.extend(resultado['para_mail'])
-            compras_canceladas += resultado['compras_canceladas']
-
+        funciones_futuras = db_locales.obtener_funciones_futuras(conexion, id_validado)
+        para_mail, compras_canceladas = cancelar_funciones_en_cascada(conexion, funciones_futuras)
         db_locales.desactivar_local(conexion, id_validado)
 
-    mails_enviados = 0
-
-    for id_compra, datos, entradas, tenia_qr in para_mail:
-        if _enviar_mail_cancelacion_admin(
-            id_compra,
-            datos,
-            entradas,
-            tenia_qr,
-        ):
-            mails_enviados += 1
+    mails_enviados = notificar_cancelaciones(para_mail)
 
     return {
         'id_local': id_validado,

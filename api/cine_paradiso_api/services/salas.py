@@ -1,21 +1,44 @@
 
 from cine_paradiso_api.repositories import transaccion
-from cine_paradiso_api.repositories import funciones as db_funciones
 from cine_paradiso_api.repositories import locales as db_locales
 from cine_paradiso_api.repositories import salas as db_salas
-from cine_paradiso_api.services.compras import (
-    _enviar_mail_cancelacion_admin,
-    _vencer_reservas_de_funcion_en_transaccion,
-)
+from cine_paradiso_api.services.compras import notificar_cancelaciones
 from cine_paradiso_api.services.funciones import (
-    _cancelar_funcion_en_transaccion,
+    cancelar_funciones_en_cascada,
+    contar_compras_de_funciones,
 )
+from cine_paradiso_api.services.locales import error_local_no_encontrado
 from cine_paradiso_api.utils import ErrorAPI
 from cine_paradiso_api.validators.locales import validar_id_local
 from cine_paradiso_api.validators.salas import (
     validar_id_sala,
     validar_nombre_sala,
 )
+
+
+def _error_sala_no_encontrada(id_sala: int) -> ErrorAPI:
+    return ErrorAPI(
+        code='sala.not.found',
+        message='Sala no encontrada',
+        description=f'No existe una sala con id {id_sala}',
+        status=404,
+    )
+
+
+def _validar_sala_activa(sala: dict | None, id_sala: int) -> None:
+    """
+    Para dar de baja una sala: tiene que existir y estar activa.
+    """
+    if sala is None:
+        raise _error_sala_no_encontrada(id_sala)
+
+    if not sala['activo']:
+        raise ErrorAPI(
+            code='sala.already.inactive',
+            message='Sala ya desactivada',
+            description='La sala indicada ya se encuentra desactivada',
+            status=409,
+        )
 
 
 def listar_salas() -> dict:
@@ -33,12 +56,7 @@ def crear_sala(id_local, nombre) -> dict:
         )
 
         if local is None:
-            raise ErrorAPI(
-                code='local.not.found',
-                message='Local no encontrado',
-                description=f'No existe un local con id {id_local_validado}',
-                status=404,
-            )
+            raise error_local_no_encontrado(id_local_validado)
 
         if not local['activo']:
             raise ErrorAPI(
@@ -68,12 +86,7 @@ def activar_sala(id_sala) -> dict:
         sala = db_salas.bloquear_sala(conexion, id_validado)
 
         if sala is None:
-            raise ErrorAPI(
-                code='sala.not.found',
-                message='Sala no encontrada',
-                description=f'No existe una sala con id {id_validado}',
-                status=404,
-            )
+            raise _error_sala_no_encontrada(id_validado)
 
         if sala['activo']:
             raise ErrorAPI(
@@ -113,34 +126,10 @@ def previsualizar_desactivacion_sala(id_sala) -> dict:
             id_validado,
         )
 
-        if sala is None:
-            raise ErrorAPI(
-                code='sala.not.found',
-                message='Sala no encontrada',
-                description=f'No existe una sala con id {id_validado}',
-                status=404,
-            )
+        _validar_sala_activa(sala, id_validado)
 
-        if not sala['activo']:
-            raise ErrorAPI(
-                code='sala.already.inactive',
-                message='Sala ya desactivada',
-                description='La sala indicada ya se encuentra desactivada',
-                status=409,
-            )
-
-        funciones_futuras = db_salas.obtener_funciones_futuras(
-            conexion,
-            id_validado,
-        )
-
-        compras_a_cancelar = 0
-
-        for id_funcion in funciones_futuras:
-            compras_a_cancelar += db_funciones.contar_compras_cancelables(
-                conexion,
-                id_funcion,
-            )
+        funciones_futuras = db_salas.obtener_funciones_futuras(conexion, id_validado)
+        compras_a_cancelar = contar_compras_de_funciones(conexion, funciones_futuras)
 
     return {
         'id_sala': id_validado,
@@ -152,59 +141,16 @@ def previsualizar_desactivacion_sala(id_sala) -> dict:
 def desactivar_sala(id_sala) -> dict:
     id_validado = validar_id_sala(id_sala)
 
-    para_mail = []
-    compras_canceladas = 0
-
     with transaccion() as conexion:
         sala = db_salas.bloquear_sala(conexion, id_validado)
 
-        if sala is None:
-            raise ErrorAPI(
-                code='sala.not.found',
-                message='Sala no encontrada',
-                description=f'No existe una sala con id {id_validado}',
-                status=404,
-            )
+        _validar_sala_activa(sala, id_validado)
 
-        if not sala['activo']:
-            raise ErrorAPI(
-                code='sala.already.inactive',
-                message='Sala ya desactivada',
-                description='La sala indicada ya se encuentra desactivada',
-                status=409,
-            )
-
-        funciones_futuras = db_salas.obtener_funciones_futuras(
-            conexion,
-            id_validado,
-        )
-
-        for id_funcion in funciones_futuras:
-            _vencer_reservas_de_funcion_en_transaccion(
-                conexion,
-                id_funcion,
-            )
-
-            resultado = _cancelar_funcion_en_transaccion(
-                conexion,
-                id_funcion,
-            )
-
-            para_mail.extend(resultado['para_mail'])
-            compras_canceladas += resultado['compras_canceladas']
-
+        funciones_futuras = db_salas.obtener_funciones_futuras(conexion, id_validado)
+        para_mail, compras_canceladas = cancelar_funciones_en_cascada(conexion, funciones_futuras)
         db_salas.desactivar_sala(conexion, id_validado)
 
-    mails_enviados = 0
-
-    for id_compra, datos, entradas, tenia_qr in para_mail:
-        if _enviar_mail_cancelacion_admin(
-            id_compra,
-            datos,
-            entradas,
-            tenia_qr,
-        ):
-            mails_enviados += 1
+    mails_enviados = notificar_cancelaciones(para_mail)
 
     return {
         'id_sala': id_validado,
@@ -226,12 +172,7 @@ def editar_sala(id_sala, nombre) -> dict:
         )
 
         if sala is None:
-            raise ErrorAPI(
-                code='sala.not.found',
-                message='Sala no encontrada',
-                description=f'No existe una sala con id {id_validado}',
-                status=404,
-            )
+            raise _error_sala_no_encontrada(id_validado)
 
         db_salas.actualizar_sala(
             conexion,

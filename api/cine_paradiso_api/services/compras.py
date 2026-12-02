@@ -655,6 +655,40 @@ def _enviar_mail_cancelacion_admin(id_compra: int, datos: dict, entradas: list[d
 
         return False
 
+
+def cancelar_compras_como_admin(conexion, compras: list[dict]) -> list[tuple]:
+    """
+    Cancela las compras (cancelada_por = admin) y borra sus entradas dentro de una transaccion ya abierta.
+    Devuelve los datos para avisar a cada cliente por mail despues de confirmar la transaccion.
+    """
+    para_mail = []
+
+    for compra in compras:
+        id_compra = compra['id_compra']
+        para_mail.append((
+            id_compra,
+            db_compras.obtener_datos_para_mail(id_compra),
+            db_compras.obtener_entradas_de_compra(id_compra),
+            compra['estado'] == ESTADO_PAGADA,
+        ))
+        db_compras.marcar_compra_cancelada(conexion, id_compra, CANCELADA_POR_ADMIN)
+        db_compras.eliminar_entradas_de_compra(conexion, id_compra)
+
+    return para_mail
+
+
+def notificar_cancelaciones(para_mail: list[tuple]) -> int:
+    """
+    Manda el mail de cancelacion a cada cliente afectado. Devuelve cuantos se enviaron.
+    """
+    mails_enviados = 0
+
+    for id_compra, datos, entradas, tenia_qr in para_mail:
+        if _enviar_mail_cancelacion_admin(id_compra, datos, entradas, tenia_qr):
+            mails_enviados += 1
+
+    return mails_enviados
+
 def listar_compras(args, id_usuario: int) -> dict:
     """
     Lista las compras del cliente paginadas. Si alguna esta pendiente, primero

@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from re import fullmatch
 
 from .constants import (
@@ -199,6 +199,23 @@ def parsear_fecha(valor, nombre: str) -> datetime:
             message=f"Formato de '{nombre}' invalido",
             description=f"El valor '{texto}' no cumple el formato esperado YYYY-MM-DD"
         )
+
+
+def validar_fecha_filtro(valor) -> date:
+    """
+    Filtro de listado por dia: exige exactamente YYYY-MM-DD (sin ceros de menos) y devuelve la fecha.
+    """
+    texto = validar_string_no_vacio(valor, 'fecha')
+    fecha = parsear_fecha(texto, 'fecha')
+
+    if fecha.strftime(FORMATO_FECHA) != texto:
+        raise ErrorAPI(
+            code=ERROR_CODE_INVALID_FORMAT,
+            message="Formato de 'fecha' invalido",
+            description="El parametro 'fecha' debe usar el formato YYYY-MM-DD"
+        )
+
+    return fecha.date()
 
 
 def formatear_fecha_hora(fecha_hora: datetime | None) -> str | None:
