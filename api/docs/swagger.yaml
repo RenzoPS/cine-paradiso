@@ -9,6 +9,240 @@ servers:
   - url: http://localhost:5000/cine_paradiso_api
 
 paths:
+  /auth/registro:
+    post:
+      summary: "Registrar un cliente"
+      description: "Crea un usuario con rol `cliente`. El email no puede estar registrado."
+      operationId: post_registro
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nombre, apellido, email, contrasena]
+              properties:
+                nombre:
+                  type: string
+                  maxLength: 80
+                  example: Juan
+                apellido:
+                  type: string
+                  maxLength: 80
+                  example: Pérez
+                email:
+                  type: string
+                  format: email
+                  maxLength: 120
+                  example: juan@correo.com
+                contrasena:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  example: Secreta123
+      responses:
+        '201':
+          description: Usuario creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: El email ya está registrado (`usuario.email.duplicated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/login:
+    post:
+      summary: "Iniciar sesión"
+      description: "Valida email y contraseña. Devuelve el token de sesión y además lo deja en la cookie `token_sesion` (HttpOnly, dura 24 h), que es la que usan los endpoints protegidos."
+      operationId: post_login
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, contrasena]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: cliente@correo.com
+                contrasena:
+                  type: string
+                  example: Cliente1234
+      responses:
+        '200':
+          description: Sesión iniciada.
+          headers:
+            Set-Cookie:
+              description: "`token_sesion=<token>; HttpOnly; SameSite=Lax; Max-Age=86400`"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, id_usuario, rol, expira_en_segundos]
+                properties:
+                  token:
+                    type: string
+                    example: eyJpZF91c3VhcmlvIjoyLCJyb2wiOiJjbGllbnRlIn0.firma
+                  id_usuario:
+                    type: integer
+                    example: 2
+                  rol:
+                    type: string
+                    enum: [cliente, admin]
+                    example: cliente
+                  expira_en_segundos:
+                    type: integer
+                    example: 86400
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Email o contraseña incorrectos (`auth.credentials.invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /usuarios/me:
+    get:
+      summary: "Perfil del usuario logueado"
+      description: "Devuelve los datos del usuario dueño de la sesión. Requiere estar logueado (cliente o admin)."
+      operationId: get_mi_perfil
+      tags:
+        - Usuarios
+      security:
+        - TokenSesion: []
+      responses:
+        '200':
+          description: Datos del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: El usuario del token ya no existe (`usuario.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /locales:
+    get:
+      summary: "Listar locales activos"
+      description: "Devuelve las sedes activas del cine, las que ve el público. Los locales dados de baja no aparecen (el admin los ve en `/locales/admin`)."
+      operationId: get_locales
+      tags:
+        - Locales
+      responses:
+        '200':
+          description: Listado de locales.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [locales]
+                properties:
+                  locales:
+                    type: array
+                    items:
+                      type: object
+                      required: [id_local, local, direccion]
+                      properties:
+                        id_local:
+                          type: integer
+                          example: 1
+                        local:
+                          type: string
+                          example: Cine Paradiso - Centro
+                        direccion:
+                          type: string
+                          example: Av. Corrientes 1234, CABA
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: "Crear un local"
+      description: "Crea un local con al menos una sala, en una sola transacción. Las salas se crean sin butacas (se cargan con la grilla)."
+      operationId: post_local
+      tags:
+        - Locales
+      security:
+        - TokenSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nombre, direccion, salas]
+              properties:
+                nombre:
+                  type: string
+                  example: 'Sede Test'
+                direccion:
+                  type: string
+                  example: 'Calle 123'
+                salas:
+                  type: array
+                  items:
+                    type: string
+                  example: ['Sala A', 'Sala B']
+      responses:
+        '201':
+          description: Local creado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_local:
+                    type: integer
+                    example: 4
+                  nombre:
+                    type: string
+                    example: 'Sede Test'
+                  direccion:
+                    type: string
+                    example: 'Calle 123'
+                  salas:
+                    type: array
+                    example: [{id_sala: 5, nombre: 'Sala A'}]
+        '400':
+          description: Datos inválidos o sin salas (`local.salas.required`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /funciones:
     get:
       summary: Listar funciones disponibles
@@ -43,6 +277,14 @@ paths:
           schema:
             type: string
             format: date
+        - name: incluir_canceladas
+          in: query
+          description: |
+            Si es 'true', incluye también las funciones canceladas en el listado.
+            Por defecto es 'false'. Solo accesible para administradores.
+          schema:
+            type: string
+            enum: ['true', 'false']
       responses:
         '200':
           description: Listado paginado de funciones disponibles.
@@ -246,6 +488,119 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/InternalError'
+  /funciones/{id_funcion}/cancelar:
+    post:
+      summary: Cancelar una función
+      description: |
+        Cancela una función y todas sus compras pagadas o pendientes.
+        Libera las butacas y envía un mail a cada cliente afectado.
+        Solo se pueden cancelar funciones que no hayan empezado.
+        Requiere una sesión válida con rol Admin.
+      operationId: post_cancelar_funcion
+      tags:
+        - Funciones
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_funcion
+          in: path
+          required: true
+          description: Identificador interno positivo.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Función cancelada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_funcion:
+                    type: integer
+                  cancelada:
+                    type: boolean
+                  compras_canceladas:
+                    type: integer
+                  mails_enviados:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe una función con ese ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La función ya está cancelada o ya empezó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /funciones/{id_funcion}/cancelar/preview:
+    get:
+      summary: Vista previa de cancelación de función
+      description: |
+        Devuelve cuántas compras se cancelarían si se cancela la función,
+        sin ejecutar la cancelación. Requiere una sesión válida con rol Admin.
+      operationId: get_preview_cancelar_funcion
+      tags:
+        - Funciones
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_funcion
+          in: path
+          required: true
+          description: Identificador interno positivo.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Vista previa de la cancelación.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_funcion:
+                    type: integer
+                  compras_a_cancelar:
+                    type: integer
+                  detalle:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id_compra:
+                          type: integer
+                        estado:
+                          type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe una función con ese ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La función ya está cancelada o ya empezó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /salas:
     get:
       summary: Listar salas para programación
@@ -266,6 +621,312 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: "Crear una sala"
+      description: "Agrega una sala a un local activo. Se crea sin butacas."
+      operationId: post_sala
+      tags:
+        - Salas
+      security:
+        - TokenSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id_local, nombre]
+              properties:
+                id_local:
+                  type: integer
+                  example: 4
+                nombre:
+                  type: string
+                  example: 'Sala B'
+      responses:
+        '201':
+          description: Sala creada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_sala:
+                    type: integer
+                    example: 6
+                  id_local:
+                    type: integer
+                    example: 4
+                  nombre:
+                    type: string
+                    example: 'Sala B'
+        '404':
+          description: El local no existe (`local.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: El local está dado de baja (`local.inactive`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}/butacas:
+    get:
+      summary: Listar las butacas de una sala
+      description: |
+        Devuelve todas las butacas de la sala, incluidas las inactivas, junto con
+        los totales de activas e inactivas. Requiere una sesión válida con rol Admin.
+      operationId: get_butacas_sala
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdSala'
+      responses:
+        '200':
+          description: Butacas de la sala.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ButacasDeSala'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: Crear o reactivar una butaca de una sala
+      description: |
+        Agrega una butaca en la ubicación indicada. Si ya existe una butaca
+        inactiva en esa fila y número, la reactiva en lugar de crear otra.
+        Requiere una sesión válida con rol Admin.
+      operationId: post_butaca_sala
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdSala'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ButacaInput'
+            example:
+              fila: A
+              numero: 1
+      responses:
+        '201':
+          description: Butaca creada o reactivada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ButacaDetalle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la sala indicada (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ya existe una butaca activa en esa ubicación (`butaca.duplicate`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}/butacas/grilla:
+    put:
+      summary: Configurar la grilla de butacas de una sala
+      description: |
+        Ajusta la sala a una grilla de `filas` × `columnas` etiquetando las filas
+        con letras (A, B, ..., Z, AA, ...). Crea las butacas faltantes, reactiva
+        las inactivas y da de baja las que quedan fuera de la grilla. Las compras
+        afectadas por butacas dadas de baja se cancelan y se notifica a los
+        clientes por mail. Requiere una sesión válida con rol Admin.
+      operationId: put_grilla_butacas_sala
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdSala'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrillaButacasInput'
+            example:
+              filas: 8
+              columnas: 12
+      responses:
+        '200':
+          description: Resultado de la configuración de la grilla.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoGrillaButacas'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la sala indicada (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /butacas/{id_butaca}:
+    put:
+      summary: Editar una butaca
+      description: |
+        Cambia la fila, el número y el estado activo de la butaca. Si se pasa de
+        activa a inactiva, cancela las compras afectadas y notifica a los clientes
+        por mail. Requiere una sesión válida con rol Admin.
+      operationId: put_butaca
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdButaca'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ButacaEdicionInput'
+            example:
+              fila: A
+              numero: 2
+              activo: true
+      responses:
+        '200':
+          description: Butaca actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoActualizarButaca'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la butaca indicada (`butaca.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ya existe otra butaca en esa ubicación (`butaca.duplicate`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /butacas/{id_butaca}/baja/preview:
+    get:
+      summary: Vista previa de la baja de una butaca
+      description: |
+        Devuelve cuántas compras se cancelarían si se da de baja la butaca, sin
+        ejecutar la baja. Requiere una sesión válida con rol Admin.
+      operationId: get_preview_baja_butaca
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdButaca'
+      responses:
+        '200':
+          description: Vista previa de la baja.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewBajaButaca'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la butaca indicada (`butaca.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /butacas/{id_butaca}/baja:
+    post:
+      summary: Dar de baja una butaca
+      description: |
+        Marca la butaca como inactiva. Cancela las compras afectadas y notifica a
+        los clientes por mail. Requiere una sesión válida con rol Admin.
+      operationId: post_baja_butaca
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdButaca'
+      responses:
+        '200':
+          description: Butaca dada de baja.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoBajaButaca'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la butaca indicada (`butaca.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La butaca ya está inactiva (`butaca.ya.inactiva`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/InternalError'
   /peliculas:
@@ -1182,6 +1843,72 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /compras/{id_compra}/cancelar-admin:
+    post:
+      summary: "El admin cancela una compra pagada o pendiente"
+      description: |
+        El administrador cancela una compra pagada o pendiente de cualquier cliente. No aplica el límite de 24 horas del cliente, pero la función no tiene que haber empezado. La compra pasa a `cancelada` con `cancelada_por = admin` y se borran sus entradas: las butacas quedan libres. Después se le manda un mail al cliente avisándole.
+      operationId: post_cancelar_compra_admin
+      tags:
+        - Compras
+      parameters:
+        - name: id_compra
+          in: path
+          required: true
+          description: Identificador interno positivo.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Compra cancelada por el admin.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_compra:
+                    type: integer
+                    example: 4
+                  estado:
+                    type: string
+                    example: cancelada
+                  cancelada_por:
+                    type: string
+                    example: admin
+                  mail_enviado:
+                    type: boolean
+                    description: Si se pudo mandar el mail de aviso al cliente. Si falla, la compra igual queda cancelada.
+                    example: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Sin sesión (`auth.token.missing`), sesión vencida (`auth.token.expired`) o inválida (`auth.token.invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: La sesión no es de un administrador (`auth.access.denied`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No existe la compra (`compra.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La compra no está pagada ni pendiente (`compra.no.cancelable`) o la función ya empezó (`compra.funcion.comenzada`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /compras/{id_compra}/factura:
     get:
       summary: "Obtener la factura de una compra"
@@ -1581,6 +2308,449 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /locales/admin:
+    get:
+      summary: "Listar todos los locales (admin)"
+      description: "Locales activos y dados de baja, con su estado `activo`."
+      operationId: get_locales_admin
+      tags:
+        - Locales
+      security:
+        - TokenSesion: []
+      responses:
+        '200':
+          description: Listado completo de locales.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  locales:
+                    type: array
+                    example: [{id_local: 1, local: 'Cine Paradiso - Centro', direccion: 'Av. Corrientes 1234, CABA', activo: true}]
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /locales/{id_local}:
+    patch:
+      summary: "Editar un local"
+      description: "Cambia el nombre y la dirección de un local."
+      operationId: patch_local
+      tags:
+        - Locales
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_local
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nombre, direccion]
+              properties:
+                nombre:
+                  type: string
+                  example: 'Cine Paradiso - Centro'
+                direccion:
+                  type: string
+                  example: 'Av. Corrientes 1500, CABA'
+      responses:
+        '200':
+          description: Local actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_local:
+                    type: integer
+                    example: 1
+                  nombre:
+                    type: string
+                    example: 'Cine Paradiso - Centro'
+                  direccion:
+                    type: string
+                    example: 'Av. Corrientes 1500, CABA'
+        '404':
+          description: El local no existe (`local.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: "Dar de baja un local (en cascada)"
+      description: "Baja lógica del local. Cancela sus funciones futuras con todas sus compras pagadas o pendientes (quedan con `cancelada_por = admin`), libera las butacas y avisa por mail a cada cliente. Todo en una sola transacción."
+      operationId: delete_local
+      tags:
+        - Locales
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_local
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Local dado de baja.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_local:
+                    type: integer
+                    example: 2
+                  activo:
+                    type: boolean
+                    example: false
+                  funciones_canceladas:
+                    type: integer
+                    example: 1
+                  compras_canceladas:
+                    type: integer
+                    example: 2
+                  mails_enviados:
+                    type: integer
+                    example: 2
+        '404':
+          description: El local no existe (`local.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: El local ya estaba dado de baja (`local.already.inactive`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /locales/{id_local}/activar:
+    patch:
+      summary: "Reactivar un local"
+      description: "Vuelve a activar un local dado de baja. Las funciones y compras canceladas no vuelven."
+      operationId: patch_activar_local
+      tags:
+        - Locales
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_local
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Local reactivado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_local:
+                    type: integer
+                    example: 2
+                  activo:
+                    type: boolean
+                    example: true
+        '404':
+          description: El local no existe (`local.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: El local ya estaba activo (`local.already.active`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /locales/{id_local}/previsualizar-desactivacion:
+    get:
+      summary: "Vista previa de la baja de un local"
+      description: "Cuenta cuántas funciones y compras se cancelarían, sin cambiar nada."
+      operationId: get_preview_baja_local
+      tags:
+        - Locales
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_local
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lo que se cancelaría.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_local:
+                    type: integer
+                    example: 2
+                  funciones_a_cancelar:
+                    type: integer
+                    example: 1
+                  compras_a_cancelar:
+                    type: integer
+                    example: 2
+        '404':
+          description: El local no existe (`local.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: El local ya estaba dado de baja (`local.already.inactive`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}:
+    patch:
+      summary: "Editar una sala"
+      description: "Cambia el nombre de una sala."
+      operationId: patch_sala
+      tags:
+        - Salas
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_sala
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nombre]
+              properties:
+                nombre:
+                  type: string
+                  example: 'Sala 1 IMAX'
+      responses:
+        '200':
+          description: Sala actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_sala:
+                    type: integer
+                    example: 1
+                  nombre:
+                    type: string
+                    example: 'Sala 1 IMAX'
+        '404':
+          description: La sala no existe (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: "Dar de baja una sala (en cascada)"
+      description: "Baja lógica de la sala. Cancela sus funciones futuras con todas sus compras pagadas o pendientes, libera las butacas y avisa por mail a cada cliente. Todo en una sola transacción."
+      operationId: delete_sala
+      tags:
+        - Salas
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_sala
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Sala dada de baja.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_sala:
+                    type: integer
+                    example: 2
+                  activo:
+                    type: boolean
+                    example: false
+                  funciones_canceladas:
+                    type: integer
+                    example: 1
+                  compras_canceladas:
+                    type: integer
+                    example: 2
+                  mails_enviados:
+                    type: integer
+                    example: 2
+        '404':
+          description: La sala no existe (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La sala ya estaba dada de baja (`sala.already.inactive`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}/activar:
+    patch:
+      summary: "Reactivar una sala"
+      description: "Vuelve a activar una sala dada de baja. No se puede si su local está dado de baja."
+      operationId: patch_activar_sala
+      tags:
+        - Salas
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_sala
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Sala reactivada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_sala:
+                    type: integer
+                    example: 2
+                  activo:
+                    type: boolean
+                    example: true
+        '404':
+          description: La sala no existe (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La sala ya estaba activa o su local está dado de baja (`sala.already.active`, `local.inactive`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}/previsualizar-desactivacion:
+    get:
+      summary: "Vista previa de la baja de una sala"
+      description: "Cuenta cuántas funciones y compras se cancelarían, sin cambiar nada."
+      operationId: get_preview_baja_sala
+      tags:
+        - Salas
+      security:
+        - TokenSesion: []
+      parameters:
+        - name: id_sala
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lo que se cancelaría.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_sala:
+                    type: integer
+                    example: 2
+                  funciones_a_cancelar:
+                    type: integer
+                    example: 1
+                  compras_a_cancelar:
+                    type: integer
+                    example: 1
+        '404':
+          description: La sala no existe (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La sala ya estaba dada de baja (`sala.already.inactive`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     TokenSesion:
@@ -1620,6 +2790,22 @@ components:
       in: path
       required: true
       description: Identificador interno positivo de la compra.
+      schema:
+        type: integer
+        minimum: 1
+    IdSala:
+      name: id_sala
+      in: path
+      required: true
+      description: Identificador interno positivo de la sala.
+      schema:
+        type: integer
+        minimum: 1
+    IdButaca:
+      name: id_butaca
+      in: path
+      required: true
+      description: Identificador interno positivo de la butaca.
       schema:
         type: integer
         minimum: 1
@@ -1831,6 +3017,247 @@ components:
                     ocupada:
                       type: boolean
                       example: false
+    ButacaInput:
+      type: object
+      required:
+        - fila
+        - numero
+      additionalProperties: false
+      properties:
+        fila:
+          type: string
+          minLength: 1
+          maxLength: 2
+          pattern: '^[A-Za-z]{1,2}$'
+          description: Fila de 1 o 2 letras (ej. A, B, AA). Se normaliza a mayúsculas.
+          example: A
+        numero:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: Número de butaca dentro de la fila.
+          example: 1
+    ButacaEdicionInput:
+      type: object
+      required:
+        - fila
+        - numero
+      additionalProperties: false
+      properties:
+        fila:
+          type: string
+          minLength: 1
+          maxLength: 2
+          pattern: '^[A-Za-z]{1,2}$'
+          description: Fila de 1 o 2 letras (ej. A, B, AA). Se normaliza a mayúsculas.
+          example: A
+        numero:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: Número de butaca dentro de la fila.
+          example: 2
+        activo:
+          type: boolean
+          default: true
+          description: |
+            Si es `false`, la butaca se da de baja y se cancelan las compras
+            afectadas.
+    Butaca:
+      type: object
+      required:
+        - id_butaca
+        - id_sala
+        - fila
+        - numero
+        - activo
+      properties:
+        id_butaca:
+          type: integer
+          example: 1
+        id_sala:
+          type: integer
+          example: 1
+        fila:
+          type: string
+          example: A
+        numero:
+          type: integer
+          example: 1
+        activo:
+          type: boolean
+          example: true
+    ButacaDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Butaca'
+        - type: object
+          required:
+            - sala
+            - id_local
+            - local
+          properties:
+            sala:
+              type: string
+              example: Sala 1
+            id_local:
+              type: integer
+              example: 1
+            local:
+              type: string
+              example: Cine Paradiso - Centro
+    ButacasDeSala:
+      type: object
+      required:
+        - id_sala
+        - total_activas
+        - total_inactivas
+        - butacas
+      properties:
+        id_sala:
+          type: integer
+          example: 1
+        total_activas:
+          type: integer
+          description: Cantidad de butacas activas de la sala.
+          example: 96
+        total_inactivas:
+          type: integer
+          description: Cantidad de butacas dadas de baja.
+          example: 0
+        butacas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Butaca'
+    GrillaButacasInput:
+      type: object
+      required:
+        - filas
+        - columnas
+      additionalProperties: false
+      properties:
+        filas:
+          type: integer
+          minimum: 1
+          maximum: 702
+          description: Cantidad de filas; se etiquetan A, B, ..., Z, AA, ... hasta ZZ.
+          example: 8
+        columnas:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Cantidad de butacas por fila.
+          example: 12
+    ResultadoGrillaButacas:
+      type: object
+      required:
+        - id_sala
+        - filas
+        - columnas
+        - creadas
+        - reactivadas
+        - desactivadas
+        - compras_canceladas
+        - mails_enviados
+      properties:
+        id_sala:
+          type: integer
+          example: 1
+        filas:
+          type: integer
+          example: 8
+        columnas:
+          type: integer
+          example: 12
+        creadas:
+          type: integer
+          description: Butacas nuevas creadas.
+          example: 20
+        reactivadas:
+          type: integer
+          description: Butacas inactivas que volvieron a estar activas.
+          example: 0
+        desactivadas:
+          type: integer
+          description: Butacas activas que quedaron fuera de la grilla y se dieron de baja.
+          example: 2
+        compras_canceladas:
+          type: integer
+          description: Compras canceladas por butacas dadas de baja.
+          example: 1
+        mails_enviados:
+          type: integer
+          description: Mails de aviso enviados a los clientes afectados.
+          example: 1
+    ResultadoActualizarButaca:
+      allOf:
+        - $ref: '#/components/schemas/ButacaDetalle'
+        - type: object
+          required:
+            - compras_canceladas
+            - mails_enviados
+          properties:
+            compras_canceladas:
+              type: integer
+              description: Compras canceladas si la butaca pasó a inactiva.
+              example: 0
+            mails_enviados:
+              type: integer
+              description: Mails de aviso enviados a los clientes afectados.
+              example: 0
+    PreviewBajaButaca:
+      type: object
+      required:
+        - id_butaca
+        - compras_a_cancelar
+        - detalle
+      properties:
+        id_butaca:
+          type: integer
+          example: 1
+        compras_a_cancelar:
+          type: integer
+          example: 1
+        detalle:
+          type: array
+          items:
+            type: object
+            required:
+              - id_compra
+              - estado
+            properties:
+              id_compra:
+                type: integer
+                example: 12
+              estado:
+                type: string
+                enum:
+                  - pendiente
+                  - pagada
+                example: pagada
+    ResultadoBajaButaca:
+      type: object
+      required:
+        - id_butaca
+        - activo
+        - compras_canceladas
+        - mails_enviados
+      properties:
+        id_butaca:
+          type: integer
+          example: 1
+        activo:
+          type: boolean
+          enum:
+            - false
+          example: false
+        compras_canceladas:
+          type: integer
+          description: Compras canceladas por la baja de la butaca.
+          example: 1
+        mails_enviados:
+          type: integer
+          description: Mails de aviso enviados a los clientes afectados.
+          example: 1
     PeliculasPaginadas:
       type: object
       required:
@@ -2355,6 +3782,31 @@ components:
                   cancelaciones:
                     type: integer
                     example: 1
+    Usuario:
+      type: object
+      required: [id_usuario, nombre, apellido, email, rol, fecha_creacion]
+      properties:
+        id_usuario:
+          type: integer
+          example: 2
+        nombre:
+          type: string
+          example: Juan
+        apellido:
+          type: string
+          example: Pérez
+        email:
+          type: string
+          format: email
+          example: cliente@correo.com
+        rol:
+          type: string
+          enum: [cliente, admin]
+          example: cliente
+        fecha_creacion:
+          type: string
+          format: date-time
+          example: '2026-11-18T19:06:05-03:00'
     ErrorResponse:
       type: object
       required:

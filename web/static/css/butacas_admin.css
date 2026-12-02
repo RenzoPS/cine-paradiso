@@ -1,0 +1,112 @@
+.butacas-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+}
+
+.butacas-grid-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    overflow-x: auto;
+}
+
+.butaca-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.butaca-fila-label {
+    min-width: 2.2rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.butaca-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    min-width: 4.5rem;
+    font-size: 0.85rem;
+}
+
+.butaca-chip.inactiva {
+    opacity: 0.45;
+    border-style: dashed;
+}
+
+.butaca-chip-actions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.butaca-chip-actions button {
+    padding: 0.15rem 0.35rem;
+    font-size: 0.72rem;
+    cursor: pointer;
+}
+
+.modal-edicion {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-edicion.abierto {
+    display: flex;
+}
+
+.modal-edicion-card {
+    background: #1e1e24;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 1.5rem;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 400px;
+}
+
+.butacas-toolbar select,
+.butacas-toolbar input,
+.modal-edicion-card input[type="text"],
+.modal-edicion-card input[type="number"] {
+    background: #141418;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    padding: 0.45rem 0.65rem;
+}
+
+.butacas-toolbar select option {
+    background: #1e1e24;
+    color: #f8fafc;
+}
+
+.butaca-input-filas,
+.butaca-input-numero {
+    width: 5.5rem;
+}
+
+.butaca-input-columnas {
+    width: 6.5rem;
+}
+
+.butaca-input-fila {
+    width: 5rem;
+    text-transform: uppercase;
+}
+
+.butaca-input-mayusculas {
+    text-transform: uppercase;
+}

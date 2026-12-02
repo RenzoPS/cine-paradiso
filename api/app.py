@@ -8,6 +8,7 @@ from cine_paradiso_api.routes.butacas import butacas_bp
 from cine_paradiso_api.routes.compras import compras_bp
 from cine_paradiso_api.routes.dashboard import dashboard_bp
 from cine_paradiso_api.routes.funciones import funciones_bp
+from cine_paradiso_api.routes.salas import salas_bp
 from cine_paradiso_api.routes.locales import locales_bp
 from cine_paradiso_api.routes.peliculas import peliculas_bp
 from cine_paradiso_api.routes.servicios import servicios_bp
@@ -26,6 +27,7 @@ app.register_blueprint(butacas_bp, url_prefix=BASE_URL)
 app.register_blueprint(compras_bp, url_prefix=BASE_URL)
 app.register_blueprint(dashboard_bp, url_prefix=BASE_URL)
 app.register_blueprint(funciones_bp, url_prefix=BASE_URL)
+app.register_blueprint(salas_bp, url_prefix=BASE_URL)
 app.register_blueprint(locales_bp, url_prefix=BASE_URL)
 app.register_blueprint(peliculas_bp, url_prefix=BASE_URL)
 app.register_blueprint(servicios_bp, url_prefix=BASE_URL)

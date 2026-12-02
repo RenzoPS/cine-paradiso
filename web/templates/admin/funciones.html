@@ -54,10 +54,18 @@
                         <td>${{ funcion.precio }}</td>
                         <td>
                             <div class="admin-row-actions">
+                                {% if not funcion.cancelada %}
                                 <a class="btn btn-sm btn-outline"
                                    href="{{ url_for('admin.editar_funcion', id_funcion=funcion.id_funcion) }}">
                                     Editar
                                 </a>
+                                <a class="btn btn-sm btn-outline btn-danger"
+                                   href="{{ url_for('admin.confirmar_cancelacion_funcion', id_funcion=funcion.id_funcion) }}">
+                                    Cancelar
+                                </a>
+                                {% else %}
+                                <span class="admin-badge admin-badge-cancelada">Cancelada</span>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
@@ -73,4 +81,5 @@
         </div>
     </section>
 </section>
+
 {% endblock %}
