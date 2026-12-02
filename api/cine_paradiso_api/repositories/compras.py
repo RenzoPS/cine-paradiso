@@ -227,6 +227,7 @@ def contar_butacas_de_sala(conexion, id_sala: int, butacas: list[int]) -> int:
             SELECT COUNT(*)
             FROM butacas
             WHERE fk_id_sala = :id_sala
+              AND activo = TRUE
               AND id_butaca IN :butacas
         """).bindparams(bindparam('butacas', expanding=True)),
         {'id_sala': id_sala, 'butacas': butacas},
