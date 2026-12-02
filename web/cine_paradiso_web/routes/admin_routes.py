@@ -17,7 +17,9 @@ from cine_paradiso_web.services.locales_service import (
     activar_local,
     crear_local,
     desactivar_local,
+    editar_local,
     listar_locales,
+    previsualizar_desactivacion_local,
 )
 from cine_paradiso_web.services.peliculas_service import (
     actualizar_pelicula as guardar_pelicula,
@@ -39,7 +41,9 @@ from cine_paradiso_web.services.salas_service import (
     activar_sala,
     crear_sala,
     desactivar_sala,
+    editar_sala,
     listar_salas,
+    previsualizar_desactivacion_sala,
 )
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 CAMPOS_EDITABLES_PELICULA = (
@@ -530,6 +534,56 @@ def locales_salas():
     )
 
 
+@admin_bp.route('/locales/<int:id_local>/desactivar/confirmar', methods=['GET'])
+def confirmar_desactivacion_local(id_local):
+    redireccion = verificar_administrador()
+    if redireccion:
+        return redireccion
+
+    try:
+        resultado = previsualizar_desactivacion_local(id_local)
+    except ApiError as error:
+        flash(error.mensaje, 'error')
+        return redirect(url_for('admin.locales_salas'))
+
+    return render_template(
+        'admin/confirmar_desactivacion.html',
+        tipo_recurso='local',
+        id_recurso=id_local,
+        funciones_a_cancelar=resultado['funciones_a_cancelar'],
+        compras_a_cancelar=resultado['compras_a_cancelar'],
+        accion_confirmar=url_for(
+            'admin.desactivar_local_admin',
+            id_local=id_local,
+        ),
+    )
+
+
+@admin_bp.route('/salas/<int:id_sala>/desactivar/confirmar', methods=['GET'])
+def confirmar_desactivacion_sala(id_sala):
+    redireccion = verificar_administrador()
+    if redireccion:
+        return redireccion
+
+    try:
+        resultado = previsualizar_desactivacion_sala(id_sala)
+    except ApiError as error:
+        flash(error.mensaje, 'error')
+        return redirect(url_for('admin.locales_salas'))
+
+    return render_template(
+        'admin/confirmar_desactivacion.html',
+        tipo_recurso='sala',
+        id_recurso=id_sala,
+        funciones_a_cancelar=resultado['funciones_a_cancelar'],
+        compras_a_cancelar=resultado['compras_a_cancelar'],
+        accion_confirmar=url_for(
+            'admin.desactivar_sala_admin',
+            id_sala=id_sala,
+        ),
+    )
+
+
 @admin_bp.route('/salas/<int:id_sala>/desactivar', methods=['POST'])
 def desactivar_sala_admin(id_sala):
     redireccion = verificar_administrador()
@@ -583,6 +637,25 @@ def crear_local_admin():
     return redirect(url_for('admin.locales_salas'))
 
 
+@admin_bp.route('/locales/<int:id_local>/editar', methods=['POST'])
+def editar_local_admin(id_local):
+    redireccion = verificar_administrador()
+    if redireccion:
+        return redireccion
+
+    nombre = request.form.get('nombre', '').strip()
+    direccion = request.form.get('direccion', '').strip()
+
+    try:
+        editar_local(id_local, nombre, direccion)
+    except ApiError as error:
+        flash(error.mensaje, 'error')
+    else:
+        flash('El local se actualizó correctamente.', 'success')
+
+    return redirect(url_for('admin.locales_salas'))
+
+
 @admin_bp.route('/locales/<int:id_local>/salas/nueva', methods=['POST'])
 def crear_sala_admin(id_local):
     redireccion = verificar_administrador()
@@ -597,6 +670,24 @@ def crear_sala_admin(id_local):
         flash(error.mensaje, 'error')
     else:
         flash('La sala se agregó correctamente.', 'success')
+
+    return redirect(url_for('admin.locales_salas'))
+
+
+@admin_bp.route('/salas/<int:id_sala>/editar', methods=['POST'])
+def editar_sala_admin(id_sala):
+    redireccion = verificar_administrador()
+    if redireccion:
+        return redireccion
+
+    nombre = request.form.get('nombre', '').strip()
+
+    try:
+        editar_sala(id_sala, nombre)
+    except ApiError as error:
+        flash(error.mensaje, 'error')
+    else:
+        flash('La sala se actualizó correctamente.', 'success')
 
     return redirect(url_for('admin.locales_salas'))
 

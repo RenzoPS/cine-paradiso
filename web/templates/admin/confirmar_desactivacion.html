@@ -1,0 +1,63 @@
+```html
+{% extends 'base.html' %}
+
+{% block title %}Confirmar desactivación - Cine Paradiso{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <header class="admin-page-header">
+        <p class="admin-eyebrow">Administración</p>
+        <h1>Confirmar desactivación</h1>
+    </header>
+
+    <div class="admin-section">
+        <div class="admin-card">
+            <h2>¿Deseas continuar?</h2>
+
+            <p>
+                Vas a desactivar el {{ tipo_recurso }} #{{ id_recurso }}.
+            </p>
+
+            <p>
+                Esta acción cancelará todas las funciones futuras asociadas
+                y las compras correspondientes.
+            </p>
+
+            <ul>
+                <li>
+                    Funciones que se cancelarán:
+                    <strong>{{ funciones_a_cancelar }}</strong>
+                </li>
+                <li>
+                    Compras que se cancelarán:
+                    <strong>{{ compras_a_cancelar }}</strong>
+                </li>
+            </ul>
+
+            <p>
+                Se enviará un correo electrónico a los clientes afectados
+                para informarles sobre la cancelación.
+            </p>
+
+            <p>
+                <strong>Esta acción no se puede deshacer automáticamente.</strong>
+            </p>
+
+            <form method="POST" action="{{ accion_confirmar }}">
+                <button type="submit" class="btn btn-danger">
+                    Confirmar desactivación
+                </button>
+            </form>
+
+            <a href="{{ url_for('admin.locales_salas') }}">
+                Volver sin desactivar
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}
+```

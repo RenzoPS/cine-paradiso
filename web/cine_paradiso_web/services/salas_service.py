@@ -32,3 +32,20 @@ def desactivar_sala(id_sala: int) -> dict:
         'DELETE',
         f'salas/{id_sala}',
     )
+
+
+def previsualizar_desactivacion_sala(id_sala: int) -> dict:
+    return llamar_api(
+        'GET',
+        f'salas/{id_sala}/previsualizar-desactivacion',
+    )
+
+
+def editar_sala(id_sala: int, nombre: str) -> dict:
+    return llamar_api(
+        'PATCH',
+        f'salas/{id_sala}',
+        json={
+            'nombre': nombre,
+        },
+    )

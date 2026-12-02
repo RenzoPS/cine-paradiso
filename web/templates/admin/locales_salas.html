@@ -12,7 +12,7 @@
     <header class="admin-page-header">
         <p class="admin-eyebrow">Administración</p>
         <h1>Locales y salas</h1>
-        <p>Creá locales, administrá sus salas y modificá sus estados.</p>
+        <p>Creá locales, administrá sus salas y modificá sus datos y estados.</p>
     </header>
 
     <div class="admin-section">
@@ -23,32 +23,17 @@
             <form method="POST" action="{{ url_for('admin.crear_local_admin') }}">
                 <div class="form-group">
                     <label for="nombre-local">Nombre del local</label>
-                    <input
-                        type="text"
-                        id="nombre-local"
-                        name="nombre"
-                        required
-                    >
+                    <input type="text" id="nombre-local" name="nombre" required>
                 </div>
 
                 <div class="form-group">
                     <label for="direccion-local">Dirección</label>
-                    <input
-                        type="text"
-                        id="direccion-local"
-                        name="direccion"
-                        required
-                    >
+                    <input type="text" id="direccion-local" name="direccion" required>
                 </div>
 
                 <div class="form-group">
                     <label for="nombre-sala-inicial">Nombre de la primera sala</label>
-                    <input
-                        type="text"
-                        id="nombre-sala-inicial"
-                        name="salas"
-                        required
-                    >
+                    <input type="text" id="nombre-sala-inicial" name="salas" required>
                 </div>
 
                 <button type="submit" class="btn btn-primary">
@@ -75,6 +60,39 @@
                     {% endif %}
                 </p>
 
+                <h3>Editar local</h3>
+
+                <form
+                    method="POST"
+                    action="{{ url_for('admin.editar_local_admin', id_local=local.id_local) }}"
+                >
+                    <div class="form-group">
+                        <label for="nombre-local-{{ local.id_local }}">Nombre del local</label>
+                        <input
+                            type="text"
+                            id="nombre-local-{{ local.id_local }}"
+                            name="nombre"
+                            value="{{ local.local }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="direccion-local-{{ local.id_local }}">Dirección</label>
+                        <input
+                            type="text"
+                            id="direccion-local-{{ local.id_local }}"
+                            name="direccion"
+                            value="{{ local.direccion }}"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Guardar cambios del local
+                    </button>
+                </form>
+
                 <h3>Salas</h3>
 
                 {% set salas_local = salas | selectattr('id_local', 'equalto', local.id_local) | list %}
@@ -91,11 +109,36 @@
                                 {% endif %}
                             </span>
 
+                            <h4>Editar sala</h4>
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('admin.editar_sala_admin', id_sala=sala.id_sala) }}"
+                            >
+                                <div class="form-group">
+                                    <label for="nombre-sala-{{ sala.id_sala }}">Nombre de la sala</label>
+                                    <input
+                                        type="text"
+                                        id="nombre-sala-{{ sala.id_sala }}"
+                                        name="nombre"
+                                        value="{{ sala.sala }}"
+                                        required
+                                    >
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">
+                                    Guardar cambios de la sala
+                                </button>
+                            </form>
+
                             {% if local.activo %}
                                 {% if sala.activo %}
                                     <form
-                                        method="POST"
-                                        action="{{ url_for('admin.desactivar_sala_admin', id_sala=sala.id_sala) }}"
+                                        method="GET"
+                                        action="{{ url_for(
+                                            'admin.confirmar_desactivacion_sala',
+                                            id_sala=sala.id_sala
+                                        ) }}"
                                     >
                                         <button type="submit" class="btn btn-primary">
                                             Desactivar sala
@@ -126,10 +169,10 @@
                         action="{{ url_for('admin.crear_sala_admin', id_local=local.id_local) }}"
                     >
                         <div class="form-group">
-                            <label for="nombre-sala-{{ local.id_local }}">Nombre de la sala</label>
+                            <label for="nueva-sala-{{ local.id_local }}">Nombre de la sala</label>
                             <input
                                 type="text"
-                                id="nombre-sala-{{ local.id_local }}"
+                                id="nueva-sala-{{ local.id_local }}"
                                 name="nombre"
                                 required
                             >
@@ -141,8 +184,11 @@
                     </form>
 
                     <form
-                        method="POST"
-                        action="{{ url_for('admin.desactivar_local_admin', id_local=local.id_local) }}"
+                        method="GET"
+                        action="{{ url_for(
+                            'admin.confirmar_desactivacion_local',
+                            id_local=local.id_local
+                        ) }}"
                     >
                         <button type="submit" class="btn btn-primary">
                             Desactivar local

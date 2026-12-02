@@ -95,6 +95,25 @@ def obtener_funcion_por_id(id_funcion: int) -> dict | None:
     return funciones[0] if funciones else None
 
 
+def obtener_funcion_por_id_en_transaccion(
+    conexion,
+    id_funcion: int,
+) -> dict | None:
+    resultado = conexion.execute(
+        text(
+            f'''
+            SELECT {CAMPOS_FUNCION}
+            {TABLAS_FUNCION}
+            WHERE f.id_funcion = :id_funcion
+            '''
+        ),
+        {'id_funcion': id_funcion},
+    )
+
+    fila = resultado.mappings().first()
+    return dict(fila) if fila is not None else None
+
+
 
 def obtener_pelicula_para_funcion(conexion, id_pelicula: int) -> dict | None:
     fila = conexion.execute(
@@ -231,6 +250,26 @@ def compras_cancelables(conexion, id_funcion: int) -> list[dict]:
         },
     )
     return [fila_a_dict(fila) for fila in resultado]
+
+
+def contar_compras_cancelables(conexion, id_funcion: int) -> int:
+    """Cuenta las compras pagadas o pendientes de una función."""
+    return conexion.execute(
+        text(
+            '''
+            SELECT COUNT(*)
+            FROM compras
+            WHERE fk_id_funcion = :id_funcion
+              AND estado IN (:estado_pagada, :estado_pendiente)
+            '''
+        ),
+        {
+            'id_funcion': id_funcion,
+            'estado_pagada': ESTADO_PAGADA,
+            'estado_pendiente': ESTADO_PENDIENTE,
+        },
+    ).scalar() or 0
+
 
 
 def marcar_funcion_cancelada(conexion, id_funcion: int) -> None:

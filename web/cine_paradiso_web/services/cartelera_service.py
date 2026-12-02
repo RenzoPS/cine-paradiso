@@ -48,6 +48,30 @@ def obtener_peliculas_cartelera(sucursal=None, fecha=None, genero=None, busqueda
     return []
 
 
+def obtener_locales_activos():
+    """
+    Consume GET {API_URL}/locales para obtener las sedes
+    disponibles para la cartelera pública.
+
+    Si ocurre un error, retorna una lista vacía.
+    """
+    try:
+        datos = llamar_api(
+            'GET',
+            'locales',
+        )
+    except ApiError:
+        return []
+
+    if isinstance(datos, list):
+        return datos
+
+    if isinstance(datos, dict):
+        return datos.get('locales', [])
+
+    return []
+
+
 def obtener_pelicula_por_id(id_pelicula):
     """
     Consume GET {API_URL}/peliculas/{id_pelicula}.
