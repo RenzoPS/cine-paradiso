@@ -7,7 +7,6 @@ from ..services.funciones import (
     cancelar_funcion,
     crear_funcion,
     listar_funciones,
-    listar_salas,
     preview_cancelar_funcion,
 )
 
@@ -34,12 +33,6 @@ def post_funcion():
 def put_funcion(id_funcion):
     verificar_administrador()
     return jsonify(actualizar_funcion(id_funcion, request.get_json(silent=True)))
-
-
-@funciones_bp.route('/salas', methods=['GET'])
-def obtener_salas():
-    verificar_administrador()
-    return jsonify(listar_salas())
 
 
 @funciones_bp.route('/funciones/<id_funcion>/cancelar', methods=['POST'])

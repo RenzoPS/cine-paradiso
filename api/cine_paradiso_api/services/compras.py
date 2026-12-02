@@ -64,6 +64,23 @@ def _limite_reserva() -> datetime:
     return _ahora() - timedelta(minutes=MINUTOS_RESERVA)
 
 
+def _vencer_reservas_de_funcion_en_transaccion(
+    conexion,
+    id_funcion: int,
+) -> None:
+    """
+    Vence las reservas pendientes de una función dentro de una
+    transacción ya abierta.
+    """
+    db_compras.bloquear_funcion(conexion, id_funcion)
+
+    db_compras.liberar_reservas_vencidas(
+        conexion,
+        id_funcion,
+        _limite_reserva(),
+    )
+
+
 def vencer_reservas_de_funcion(id_funcion: int) -> None:
     """
     Vencimiento lazy del hold: antes de mirar una funcion se vencen sus compras
@@ -71,8 +88,10 @@ def vencer_reservas_de_funcion(id_funcion: int) -> None:
     Bloquea la funcion igual que la reserva, asi no se cruzan en un deadlock.
     """
     with transaccion() as conexion:
-        db_compras.bloquear_funcion(conexion, id_funcion)
-        db_compras.liberar_reservas_vencidas(conexion, id_funcion, _limite_reserva())
+        _vencer_reservas_de_funcion_en_transaccion(
+            conexion,
+            id_funcion,
+        )
 
 
 def _obtener_compra_propia(id_compra: int, id_usuario: int) -> dict:

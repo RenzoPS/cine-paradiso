@@ -3,6 +3,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 
 from cine_paradiso_web.constants import GENEROS_DISPONIBLES
 from cine_paradiso_web.services.cartelera_service import (
+    obtener_locales_activos,
     obtener_pelicula_por_id,
     obtener_peliculas_cartelera,
 )
@@ -32,9 +33,12 @@ def listar():
         busqueda=query_busqueda,
     )
 
+    locales = obtener_locales_activos()
+
     return render_template(
         'cartelera.html',
         peliculas=peliculas,
+        locales=locales,
         generos=GENEROS_DISPONIBLES,
         filtro_sucursal=sucursal_filtro,
         filtro_fecha=fecha_filtro,

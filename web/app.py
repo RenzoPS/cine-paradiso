@@ -11,8 +11,7 @@ from cine_paradiso_web.routes.butacas_routes import butacas_admin_bp, butacas_bp
 from cine_paradiso_web.routes.servicios_routes import servicios_admin_bp, servicios_bp
 from cine_paradiso_web.routes.auth import auth_bp
 from cine_paradiso_web.routes.usuarios import usuarios_bp
-from cine_paradiso_web.services.api_service import ApiError
-from cine_paradiso_web.services.locales_service import listar_locales
+from cine_paradiso_web.services.cartelera_service import obtener_locales_activos
 
 logging.basicConfig(level=logging.DEBUG, format='%(levelname)s - %(name)s - %(message)s')
 
@@ -29,11 +28,7 @@ def _filtro_fecha_legible(valor):
 
 @app.context_processor
 def cargar_locales():
-    try:
-        return {'locales': listar_locales()['locales']}
-    except ApiError:
-        logging.exception('No se pudieron cargar los locales.')
-        return {'locales': []}
+    return {'locales': obtener_locales_activos()}
 
 app.register_blueprint(cartelera_bp)
 app.register_blueprint(admin_bp)
