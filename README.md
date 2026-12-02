@@ -13,14 +13,14 @@ cátedra Lanzillotta, 2.º cuatrimestre 2026.
 
 | Nombre | Padrón | GitHub |
 |--------|--------|--------|
-| Alvaro | _completar_ | [@Alvaro17-max](https://github.com/Alvaro17-max) |
-| Gabi | _completar_ | [@gsaavedrag-bot](https://github.com/gsaavedrag-bot) |
+| Alvaro Ricardo Avalos Aguilar | 114565 | [@Alvaro17-max](https://github.com/Alvaro17-max) |
+| Gabriel Alexander Saavedra Gutierrez | 114419 | [@gsaavedrag-bot](https://github.com/gsaavedrag-bot) |
 | Ivan Angulo Farias | 107047 | [@ivan-af9](https://github.com/ivan-af9) |
 | Luis Gerardo Zambrano Vera | 97605 | [@luiszambrano-dev](https://github.com/luiszambrano-dev) |
 | Martin Alejandro Campuzano Jorquera | 115327 | [@martin-bits](https://github.com/martin-bits) |
-| Nicole Gómez Uriol | _completar_ | [@nicolealison](https://github.com/nicolealison) |
+| Nicole Gómez Uriol | 112221 | [@nicolealison](https://github.com/nicolealison) |
 | Renzo Piris Saporito | 116276 | [@RenzoPS](https://github.com/RenzoPS) |
-| Sami | _completar_ | [@shadigonsalezazanero-debug](https://github.com/shadigonsalezazanero-debug) |
+| Samantha  Gonzales| 109622 | [@shadigonsalezazanero-debug](https://github.com/shadigonsalezazanero-debug) |
 | Valentina Rivarola | 115957 | [@vrivarolaa](https://github.com/vrivarolaa) |
 
 ## Herramientas
