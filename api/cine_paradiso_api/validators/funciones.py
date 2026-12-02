@@ -3,12 +3,11 @@ from decimal import Decimal, InvalidOperation
 from ..paginacion import PARAMETROS_PAGINACION, leer_parametros_paginacion
 from ..utils import (
     ErrorAPI,
-    parsear_fecha,
     parsear_fecha_hora,
     rechazar_campos_desconocidos,
     validar_cuerpo_no_vacio,
     validar_entero_positivo,
-    validar_string_no_vacio,
+    validar_fecha_filtro,
 )
 
 
@@ -35,15 +34,7 @@ def validar_parametros_listado_funciones(args) -> tuple[int, int, dict]:
             filtros[campo] = validar_entero_positivo(args.get(campo), campo)
 
     if args.get('fecha') is not None:
-        fecha_texto = validar_string_no_vacio(args.get('fecha'), 'fecha')
-        fecha = parsear_fecha(fecha_texto, 'fecha')
-        if fecha.strftime('%Y-%m-%d') != fecha_texto:
-            raise ErrorAPI(
-                code='invalid.format',
-                message="Formato de 'fecha' invalido",
-                description="El parametro 'fecha' debe usar el formato YYYY-MM-DD"
-            )
-        filtros['fecha'] = fecha.date()
+        filtros['fecha'] = validar_fecha_filtro(args.get('fecha'))
 
     if args.get('incluir_canceladas') is not None:
         # Convertir a boolean: 'true', '1', 'yes' -> True; cualquier otro -> False

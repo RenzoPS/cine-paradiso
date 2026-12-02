@@ -1,12 +1,6 @@
 from datetime import timedelta
 
-from ..constants import (
-    BASE_URL,
-    CANCELADA_POR_ADMIN,
-    ESTADO_PAGADA,
-    MINUTOS_APERTURA_SALA,
-    MINUTOS_LIMPIEZA_SALA,
-)
+from ..constants import BASE_URL, MINUTOS_APERTURA_SALA, MINUTOS_LIMPIEZA_SALA
 from ..paginacion import paginar
 from ..repositories import transaccion
 from ..repositories import funciones as db_funciones
@@ -192,27 +186,17 @@ def _error_funcion_no_encontrada(id_funcion: int) -> ErrorAPI:
     )
 
 
-def _cancelar_funcion_en_transaccion(conexion, id_funcion: int) -> dict:
+def _validar_funcion_cancelable(conexion, id_funcion: int) -> None:
     """
-    Cancela una función dentro de una transacción ya abierta.
-    No abre una transacción nueva ni envía mails.
+    Bloquea la funcion y verifica que exista, que no este cancelada y que no haya empezado.
     """
     db_compras.bloquear_funcion(conexion, id_funcion)
-
-    funcion = db_funciones.obtener_funcion_por_id_en_transaccion(
-        conexion,
-        id_funcion,
-    )
+    funcion = db_funciones.obtener_funcion_por_id_en_transaccion(conexion, id_funcion)
 
     if funcion is None:
-        raise ErrorAPI(
-            code='funcion.not.found',
-            message='Función no encontrada',
-            description=f'No existe una función con id {id_funcion}',
-            status=404,
-        )
+        raise _error_funcion_no_encontrada(id_funcion)
 
-    if funcion.get('cancelada'):
+    if funcion['cancelada']:
         raise ErrorAPI(
             code='funcion.ya.cancelada',
             message='Función ya cancelada',
@@ -220,17 +204,7 @@ def _cancelar_funcion_en_transaccion(conexion, id_funcion: int) -> dict:
             status=409,
         )
 
-    from datetime import datetime
-
-    ahora = db_funciones.obtener_hora_actual(conexion)
-
-    fecha_funcion = funcion['fecha_hora']
-    if isinstance(fecha_funcion, str):
-        fecha_funcion = datetime.fromisoformat(
-            fecha_funcion.replace('Z', '+00:00')
-        )
-
-    if fecha_funcion <= ahora:
+    if funcion['fecha_hora'] <= db_funciones.obtener_hora_actual(conexion):
         raise ErrorAPI(
             code='funcion.ya.comenzo',
             message='Función ya comenzó',
@@ -238,129 +212,82 @@ def _cancelar_funcion_en_transaccion(conexion, id_funcion: int) -> dict:
             status=409,
         )
 
+
+def _cancelar_funcion_en_transaccion(conexion, id_funcion: int) -> dict:
+    """
+    Cancela una funcion y todas sus compras pagadas o pendientes dentro de una transaccion ya abierta.
+    No envia mails: devuelve los datos para mandarlos despues de confirmar la transaccion.
+    """
+    # Import interno: services/compras importa este modulo.
+    from .compras import _vencer_reservas_de_funcion_en_transaccion, cancelar_compras_como_admin
+
+    _vencer_reservas_de_funcion_en_transaccion(conexion, id_funcion)
+    _validar_funcion_cancelable(conexion, id_funcion)
     compras = db_funciones.compras_cancelables(conexion, id_funcion)
-
-    para_mail = []
-
-    for compra in compras:
-        para_mail.append((
-            compra['id_compra'],
-            db_compras.obtener_datos_para_mail(compra['id_compra']),
-            db_compras.obtener_entradas_de_compra(compra['id_compra']),
-            compra['estado'] == ESTADO_PAGADA,
-        ))
-
     db_funciones.marcar_funcion_cancelada(conexion, id_funcion)
 
-    for compra in compras:
-        db_compras.marcar_compra_cancelada(
-            conexion,
-            compra['id_compra'],
-            CANCELADA_POR_ADMIN,
-        )
-        db_compras.eliminar_entradas_de_compra(
-            conexion,
-            compra['id_compra'],
-        )
-
     return {
-        'id_funcion': id_funcion,
         'compras_canceladas': len(compras),
-        'para_mail': para_mail,
+        'para_mail': cancelar_compras_como_admin(conexion, compras),
     }
+
+
+def cancelar_funciones_en_cascada(conexion, funciones: list[int]) -> tuple[list[tuple], int]:
+    """
+    Cancela varias funciones (por la baja de su sala o de su local) dentro de una transaccion ya abierta.
+    Devuelve los datos para los mails y la cantidad de compras canceladas.
+    """
+    para_mail = []
+    compras_canceladas = 0
+
+    for id_funcion in funciones:
+        resultado = _cancelar_funcion_en_transaccion(conexion, id_funcion)
+        para_mail.extend(resultado['para_mail'])
+        compras_canceladas += resultado['compras_canceladas']
+
+    return para_mail, compras_canceladas
+
+
+def contar_compras_de_funciones(conexion, funciones: list[int]) -> int:
+    """
+    Cuenta las compras pagadas o pendientes que se cancelarian con estas funciones (para las vistas previas).
+    """
+    return sum(db_funciones.contar_compras_cancelables(conexion, id_funcion) for id_funcion in funciones)
 
 
 def cancelar_funcion(id_funcion) -> dict:
     """
-    El administrador cancela una función completa: marca la función como cancelada,
-    cancela todas sus compras pagadas y pendientes, libera las butacas y envía
-    mail a cada cliente afectado. Todo en una sola transacción.
+    El administrador cancela una funcion completa: la marca como cancelada, cancela todas sus compras
+    pagadas y pendientes, libera las butacas y avisa por mail a cada cliente. Todo en una sola transaccion.
     """
-    # Import interno para evitar import circular con services/compras.py
-    from .compras import (
-        _vencer_reservas_de_funcion_en_transaccion,
-        _enviar_mail_cancelacion_admin,
-    )
+    # Import interno: services/compras importa este modulo.
+    from .compras import notificar_cancelaciones
+
     id_validado = validar_id_funcion(id_funcion)
 
     with transaccion() as conexion:
-        # 1. Vencer reservas viejas dentro de la misma transacción
-        _vencer_reservas_de_funcion_en_transaccion(
-            conexion,
-            id_validado,
-        )
-
-        # 2. Cancelar la función dentro de la misma transacción
-        resultado = _cancelar_funcion_en_transaccion(
-            conexion,
-            id_validado,
-        )
-
-    para_mail = resultado['para_mail']
-    # 5. Enviar mails (fuera de la transacción)
-    mails_enviados = 0
-    for id_compra, datos, entradas, tenia_qr in para_mail:
-        if _enviar_mail_cancelacion_admin(id_compra, datos, entradas, tenia_qr):
-            mails_enviados += 1
+        resultado = _cancelar_funcion_en_transaccion(conexion, id_validado)
 
     return {
         'id_funcion': id_validado,
         'cancelada': True,
         'compras_canceladas': resultado['compras_canceladas'],
-        'mails_enviados': mails_enviados,
+        'mails_enviados': notificar_cancelaciones(resultado['para_mail']),
     }
 
 
 def preview_cancelar_funcion(id_funcion) -> dict:
     """
-    Preview de cancelación: cuenta cuántas compras se cancelarían sin ejecutar la cancelación.
+    Vista previa: cuenta cuantas compras se cancelarian, sin cancelar nada.
     """
-    from .compras import (
-        vencer_reservas_de_funcion,
-    )
-    from ..repositories import transaccion
-    from ..repositories import funciones as db_funciones
-    from ..repositories import compras as db_compras
+    # Import interno: services/compras importa este modulo.
+    from .compras import _vencer_reservas_de_funcion_en_transaccion
 
     id_validado = validar_id_funcion(id_funcion)
 
-    # 1. Vencer reservas viejas (lazy)
-    vencer_reservas_de_funcion(id_validado)
-
-    # 2. Obtener compras cancelables
     with transaccion() as conexion:
-        
-        funcion = db_funciones.obtener_funcion_por_id(id_validado)
-        if funcion is None:
-            raise ErrorAPI(
-                code='funcion.not.found',
-                message='Función no encontrada',
-                description=f'No existe una función con id {id_validado}',
-                status=404,
-            )
-        db_compras.bloquear_funcion(conexion, id_validado)
-        
-        if funcion.get('cancelada'):
-            raise ErrorAPI(
-                code='funcion.ya.cancelada',
-                message='Función ya cancelada',
-                description='La función ya fue cancelada anteriormente',
-                status=409,
-            )
-        
-        from datetime import datetime
-        ahora = db_funciones.obtener_hora_actual(conexion)
-        fecha_funcion = funcion['fecha_hora']
-        if isinstance(fecha_funcion, str):
-            fecha_funcion = datetime.fromisoformat(fecha_funcion.replace('Z', '+00:00'))
-        if fecha_funcion <= ahora:
-            raise ErrorAPI(
-                code='funcion.ya.comenzo',
-                message='La función ya comenzó',
-                description='No se puede cancelar una función que ya empezó',
-                status=409,
-            )
-        
+        _vencer_reservas_de_funcion_en_transaccion(conexion, id_validado)
+        _validar_funcion_cancelable(conexion, id_validado)
         compras = db_funciones.compras_cancelables(conexion, id_validado)
 
     return {
