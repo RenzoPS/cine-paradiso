@@ -389,6 +389,254 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}/butacas:
+    get:
+      summary: Listar las butacas de una sala
+      description: |
+        Devuelve todas las butacas de la sala, incluidas las inactivas, junto con
+        los totales de activas e inactivas. Requiere una sesión válida con rol Admin.
+      operationId: get_butacas_sala
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdSala'
+      responses:
+        '200':
+          description: Butacas de la sala.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ButacasDeSala'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: Crear o reactivar una butaca de una sala
+      description: |
+        Agrega una butaca en la ubicación indicada. Si ya existe una butaca
+        inactiva en esa fila y número, la reactiva en lugar de crear otra.
+        Requiere una sesión válida con rol Admin.
+      operationId: post_butaca_sala
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdSala'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ButacaInput'
+            example:
+              fila: A
+              numero: 1
+      responses:
+        '201':
+          description: Butaca creada o reactivada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ButacaDetalle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la sala indicada (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ya existe una butaca activa en esa ubicación (`butaca.duplicate`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /salas/{id_sala}/butacas/grilla:
+    put:
+      summary: Configurar la grilla de butacas de una sala
+      description: |
+        Ajusta la sala a una grilla de `filas` × `columnas` etiquetando las filas
+        con letras (A, B, ..., Z, AA, ...). Crea las butacas faltantes, reactiva
+        las inactivas y da de baja las que quedan fuera de la grilla. Las compras
+        afectadas por butacas dadas de baja se cancelan y se notifica a los
+        clientes por mail. Requiere una sesión válida con rol Admin.
+      operationId: put_grilla_butacas_sala
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdSala'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrillaButacasInput'
+            example:
+              filas: 8
+              columnas: 12
+      responses:
+        '200':
+          description: Resultado de la configuración de la grilla.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoGrillaButacas'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la sala indicada (`sala.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /butacas/{id_butaca}:
+    put:
+      summary: Editar una butaca
+      description: |
+        Cambia la fila, el número y el estado activo de la butaca. Si se pasa de
+        activa a inactiva, cancela las compras afectadas y notifica a los clientes
+        por mail. Requiere una sesión válida con rol Admin.
+      operationId: put_butaca
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdButaca'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ButacaEdicionInput'
+            example:
+              fila: A
+              numero: 2
+              activo: true
+      responses:
+        '200':
+          description: Butaca actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoActualizarButaca'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la butaca indicada (`butaca.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ya existe otra butaca en esa ubicación (`butaca.duplicate`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /butacas/{id_butaca}/baja/preview:
+    get:
+      summary: Vista previa de la baja de una butaca
+      description: |
+        Devuelve cuántas compras se cancelarían si se da de baja la butaca, sin
+        ejecutar la baja. Requiere una sesión válida con rol Admin.
+      operationId: get_preview_baja_butaca
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdButaca'
+      responses:
+        '200':
+          description: Vista previa de la baja.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewBajaButaca'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la butaca indicada (`butaca.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /butacas/{id_butaca}/baja:
+    post:
+      summary: Dar de baja una butaca
+      description: |
+        Marca la butaca como inactiva. Cancela las compras afectadas y notifica a
+        los clientes por mail. Requiere una sesión válida con rol Admin.
+      operationId: post_baja_butaca
+      tags:
+        - Butacas
+      security:
+        - TokenSesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdButaca'
+      responses:
+        '200':
+          description: Butaca dada de baja.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoBajaButaca'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe la butaca indicada (`butaca.not.found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La butaca ya está inactiva (`butaca.ya.inactiva`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /peliculas:
     get:
       summary: Listar películas
@@ -1810,6 +2058,22 @@ components:
       schema:
         type: integer
         minimum: 1
+    IdSala:
+      name: id_sala
+      in: path
+      required: true
+      description: Identificador interno positivo de la sala.
+      schema:
+        type: integer
+        minimum: 1
+    IdButaca:
+      name: id_butaca
+      in: path
+      required: true
+      description: Identificador interno positivo de la butaca.
+      schema:
+        type: integer
+        minimum: 1
   responses:
     BadRequest:
       description: Parámetros inválidos.
@@ -2018,6 +2282,247 @@ components:
                     ocupada:
                       type: boolean
                       example: false
+    ButacaInput:
+      type: object
+      required:
+        - fila
+        - numero
+      additionalProperties: false
+      properties:
+        fila:
+          type: string
+          minLength: 1
+          maxLength: 2
+          pattern: '^[A-Za-z]{1,2}$'
+          description: Fila de 1 o 2 letras (ej. A, B, AA). Se normaliza a mayúsculas.
+          example: A
+        numero:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: Número de butaca dentro de la fila.
+          example: 1
+    ButacaEdicionInput:
+      type: object
+      required:
+        - fila
+        - numero
+      additionalProperties: false
+      properties:
+        fila:
+          type: string
+          minLength: 1
+          maxLength: 2
+          pattern: '^[A-Za-z]{1,2}$'
+          description: Fila de 1 o 2 letras (ej. A, B, AA). Se normaliza a mayúsculas.
+          example: A
+        numero:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: Número de butaca dentro de la fila.
+          example: 2
+        activo:
+          type: boolean
+          default: true
+          description: |
+            Si es `false`, la butaca se da de baja y se cancelan las compras
+            afectadas.
+    Butaca:
+      type: object
+      required:
+        - id_butaca
+        - id_sala
+        - fila
+        - numero
+        - activo
+      properties:
+        id_butaca:
+          type: integer
+          example: 1
+        id_sala:
+          type: integer
+          example: 1
+        fila:
+          type: string
+          example: A
+        numero:
+          type: integer
+          example: 1
+        activo:
+          type: boolean
+          example: true
+    ButacaDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Butaca'
+        - type: object
+          required:
+            - sala
+            - id_local
+            - local
+          properties:
+            sala:
+              type: string
+              example: Sala 1
+            id_local:
+              type: integer
+              example: 1
+            local:
+              type: string
+              example: Cine Paradiso - Centro
+    ButacasDeSala:
+      type: object
+      required:
+        - id_sala
+        - total_activas
+        - total_inactivas
+        - butacas
+      properties:
+        id_sala:
+          type: integer
+          example: 1
+        total_activas:
+          type: integer
+          description: Cantidad de butacas activas de la sala.
+          example: 96
+        total_inactivas:
+          type: integer
+          description: Cantidad de butacas dadas de baja.
+          example: 0
+        butacas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Butaca'
+    GrillaButacasInput:
+      type: object
+      required:
+        - filas
+        - columnas
+      additionalProperties: false
+      properties:
+        filas:
+          type: integer
+          minimum: 1
+          maximum: 702
+          description: Cantidad de filas; se etiquetan A, B, ..., Z, AA, ... hasta ZZ.
+          example: 8
+        columnas:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Cantidad de butacas por fila.
+          example: 12
+    ResultadoGrillaButacas:
+      type: object
+      required:
+        - id_sala
+        - filas
+        - columnas
+        - creadas
+        - reactivadas
+        - desactivadas
+        - compras_canceladas
+        - mails_enviados
+      properties:
+        id_sala:
+          type: integer
+          example: 1
+        filas:
+          type: integer
+          example: 8
+        columnas:
+          type: integer
+          example: 12
+        creadas:
+          type: integer
+          description: Butacas nuevas creadas.
+          example: 20
+        reactivadas:
+          type: integer
+          description: Butacas inactivas que volvieron a estar activas.
+          example: 0
+        desactivadas:
+          type: integer
+          description: Butacas activas que quedaron fuera de la grilla y se dieron de baja.
+          example: 2
+        compras_canceladas:
+          type: integer
+          description: Compras canceladas por butacas dadas de baja.
+          example: 1
+        mails_enviados:
+          type: integer
+          description: Mails de aviso enviados a los clientes afectados.
+          example: 1
+    ResultadoActualizarButaca:
+      allOf:
+        - $ref: '#/components/schemas/ButacaDetalle'
+        - type: object
+          required:
+            - compras_canceladas
+            - mails_enviados
+          properties:
+            compras_canceladas:
+              type: integer
+              description: Compras canceladas si la butaca pasó a inactiva.
+              example: 0
+            mails_enviados:
+              type: integer
+              description: Mails de aviso enviados a los clientes afectados.
+              example: 0
+    PreviewBajaButaca:
+      type: object
+      required:
+        - id_butaca
+        - compras_a_cancelar
+        - detalle
+      properties:
+        id_butaca:
+          type: integer
+          example: 1
+        compras_a_cancelar:
+          type: integer
+          example: 1
+        detalle:
+          type: array
+          items:
+            type: object
+            required:
+              - id_compra
+              - estado
+            properties:
+              id_compra:
+                type: integer
+                example: 12
+              estado:
+                type: string
+                enum:
+                  - pendiente
+                  - pagada
+                example: pagada
+    ResultadoBajaButaca:
+      type: object
+      required:
+        - id_butaca
+        - activo
+        - compras_canceladas
+        - mails_enviados
+      properties:
+        id_butaca:
+          type: integer
+          example: 1
+        activo:
+          type: boolean
+          enum:
+            - false
+          example: false
+        compras_canceladas:
+          type: integer
+          description: Compras canceladas por la baja de la butaca.
+          example: 1
+        mails_enviados:
+          type: integer
+          description: Mails de aviso enviados a los clientes afectados.
+          example: 1
     PeliculasPaginadas:
       type: object
       required:
